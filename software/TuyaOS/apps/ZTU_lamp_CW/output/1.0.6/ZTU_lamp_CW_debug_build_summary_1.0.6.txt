@@ -1,0 +1,16 @@
+Сборка успешно завершена
+Модуль: ZTU; режим: Debug
+Версия прошивки / SWBuildID: 1.0.6
+Basic ApplicationVersion: 70; Zigbee SDK: 3.6.8.5
+OTA FileVersion: 268842629 (0x10063685)
+Manufacturer: 4417; Image Type: 54179
+Приложение: 287668 / 425984 байт
+Выходные файлы:
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_1.0.6.elf — ELF: исполняемый образ и символы для отладки
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_1.0.6.lst — LST: дизассемблирование и карта символов
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_QIO_1.0.6.bin — QIO: первоначальная проводная прошивка с загрузчиком; не для OTA
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_UG_1.0.6.bin — UG: образ для Zigbee OTA-обновления
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_OTA_1.0.6.json — OTA JSON: индекс Zigbee2MQTT; путь url относится к каталогу версии
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_manifest_1.0.6.json — Manifest: размеры и SHA-256/SHA-512 выходных файлов
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\1.0.6\ZTU_lamp_CW_debug_build_summary_1.0.6.txt — Сводка сборки: версия и назначение файлов
+  D:\Develop\Tuya\Projects\Lamp_CW_ZTU\software\TuyaOS\apps\ZTU_lamp_CW\output\firmware\ZTU_lamp_CW_debug_UG_1.0.6.bin — Последний OTA UG своего модуля/режима; заменяется его следующей сборкой
