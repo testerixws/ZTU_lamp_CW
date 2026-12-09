@@ -496,19 +496,21 @@ STATIC OPERATE_RET pwm_init(VOID_T)
 STATIC VOID_T power_cycle_register(VOID_T)
 {
     UINT8_T count = 0;
+    TUYA_RESET_REASON_E reason = tal_system_get_reset_reason(NULL);
     TAL_KV_STATUS_T ret = tal_kv_flash_read(KV_POWER_COUNT, 1, &count);
     LAMP_LOG("FLASH power_count read ret=%d count=%u", (int)ret, count);
     if (ret != TAL_KV_SUCC && ret != TAL_KV_KEY_NO_FOUND) {
         LAMP_ERROR("tal_kv_flash_read(power_count)", ret); return;
     }
     /* Software, watchdog and fault restarts must not simulate wall-switch cycles. */
-    if (tal_system_get_reset_reason(NULL) != TUYA_RESET_REASON_POWERON) {
+    if (reason != TUYA_RESET_REASON_POWERON && reason != TUYA_RESET_REASON_BROWNOUT) {
         count = 0;
     } else {
         count = count < LAMP_POWER_CYCLE_COUNT ? count + 1 : 1;
     }
     reset_pending = count >= LAMP_POWER_CYCLE_COUNT;
-    LAMP_LOG("LAMP power_cycle count=%u threshold=%u", count, LAMP_POWER_CYCLE_COUNT);
+    LAMP_LOG("LAMP power_cycle count=%u threshold=%u reason=%u window_ms=%u",
+             count, LAMP_POWER_CYCLE_COUNT, (unsigned)reason, LAMP_POWER_CYCLE_WINDOW_MS);
     if (reset_pending) count = 0;
     ret = tal_kv_flash_write(KV_POWER_COUNT, 1, &count);
     LAMP_LOG("FLASH power_count write ret=%d count=%u reset_pending=%u", (int)ret, count, reset_pending);

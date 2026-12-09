@@ -6,7 +6,7 @@
 /* Текущий выпуск: источник версии для build.py/build.ps1.
  * -NewRelease повышает номер; -Version задаёт его явно.
  * Сборка обновляет строку только после успешной проверки выходных файлов. */
-#define LAMP_RELEASE_VERSION "1.0.5"
+#define LAMP_RELEASE_VERSION "1.0.6"
 
 /* Постоянная ZCL-идентичность и выводы платы; не зависят от Debug. */
 #define LAMP_ENDPOINT 1
@@ -33,10 +33,10 @@
 #define LAMP_ATTR_STARTUP_CCT 0x4010
 #define LAMP_STARTUP_PREVIOUS_ONOFF 0xFF
 #define LAMP_STARTUP_PREVIOUS_CCT 0xFFFF
-/* Счётчик KV: пять POWERON подряд, окно отсчитывается от lamp_start.
- * Каждое успешное включение фиксируется во Flash; watchdog не учитывается. */
+/* Пять POWERON/BROWNOUT подряд. Окно от lamp_start включает время,
+ * пока модуль продолжает работать от конденсаторов после отключения сети. */
 #define LAMP_POWER_CYCLE_COUNT 5
-#define LAMP_POWER_CYCLE_WINDOW_MS 5000
+#define LAMP_POWER_CYCLE_WINDOW_MS 15000
 #define LAMP_SAVE_DELAY_MS 5000
 /* Только одна commissioning-попытка за запуск без сети; единицы SDK — мс. */
 #define LAMP_JOIN_TIMEOUT_MS 180000
