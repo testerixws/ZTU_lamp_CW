@@ -6,7 +6,7 @@
 /* Текущий выпуск: источник версии для build.py/build.ps1.
  * -NewRelease повышает номер; -Version задаёт его явно.
  * Сборка обновляет строку только после успешной проверки выходных файлов. */
-#define LAMP_RELEASE_VERSION "1.0.10"
+#define LAMP_RELEASE_VERSION "1.0.11"
 
 /* Постоянная ZCL-идентичность и выводы платы; не зависят от Debug. */
 #define LAMP_ENDPOINT 1
@@ -22,7 +22,7 @@
 #define LAMP_PWM_COLD_PIN APP_GPIO_PC2 /* ZTU pin 8 / ZT3L pin 7 -> PWM_2 / DIM2 / CW */
 #define LAMP_PWM_WARM_PIN APP_GPIO_PC3 /* ZTU pin 9 / ZT3L pin 6 -> PWM_1 / DIM1 / WW */
 /* диагностическая 1.0.9 для ZTU. Частота PWM изменена с 4 кГц на 3,125 кГц при том же расчёте яркости и цветовой температуры */
-#define LAMP_PWM_FREQUENCY_HZ 3125
+#define LAMP_PWM_FREQUENCY_HZ 4000
 /* Температура в mired = 1000000/K; середина кривой строго 300. */
 #define LAMP_CCT_MIN 200
 #define LAMP_CCT_MAX 400

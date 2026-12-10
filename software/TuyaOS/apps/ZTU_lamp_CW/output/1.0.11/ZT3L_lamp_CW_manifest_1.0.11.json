@@ -1,0 +1,32 @@
+{
+  "version": "1.0.11",
+  "applicationVersion": 75,
+  "otaFileVersion": 269170309,
+  "zigbeeSdkVersion": "3.6.8.5",
+  "files": [
+    {
+      "file": "ZT3L_lamp_CW_1.0.11.elf",
+      "fileSize": 500460,
+      "sha256": "42fb9ffec49782fbd7bf50168cd1a72f84b7bb640d8dc88d8a8af6ca6a54daca",
+      "sha512": "64eb66b991ae6747c2c4334b06d372a4c45dcd0099c110c6d54fac07a852199720a2fa5ee7b2ea72ccd759ec8154e38523978825ed9ddf23d3d5298ebfd7052d"
+    },
+    {
+      "file": "ZT3L_lamp_CW_1.0.11.lst",
+      "fileSize": 5888802,
+      "sha256": "62184197f86cae3fc1e4fe869c279f272d8bc859b6a50cd1efa752e15e956859",
+      "sha512": "4fe86c53c795a12bb84c7d5b5bee252a945e5bf0abd34cdd84572fe76da4835ea71446bb871e98c285e9bb1af62964f09a2269bc18a01f9676af6b5ccb8a8dfa"
+    },
+    {
+      "file": "ZT3L_lamp_CW_QIO_1.0.11.bin",
+      "fileSize": 311716,
+      "sha256": "2e4d424e0d1ba62e0a6317dbbcb07929d30b9ffae5cfc59315c1fb264eb49107",
+      "sha512": "38fb3ac53156ba93ca466537a460dac4d6040d9395f87cd996fab2faf884bda7c3875196206c903c63c4d0574f6094ad7d74678a4b58a1dfaec2d5c24e08556e"
+    },
+    {
+      "file": "ZT3L_lamp_CW_UG_1.0.11.bin",
+      "fileSize": 279010,
+      "sha256": "62bf781f27250a96b861cb1d68d632ee3ad4208b32b503f94548bd1048eeaf0c",
+      "sha512": "0f52a6c6296849997d956fe2e626400e70ebd4de5a49582d920e392f029912f41f954623c26434f4331f5ea57074ef46770cefd4b2ae7712e85a3bc2b79a3170"
+    }
+  ]
+}

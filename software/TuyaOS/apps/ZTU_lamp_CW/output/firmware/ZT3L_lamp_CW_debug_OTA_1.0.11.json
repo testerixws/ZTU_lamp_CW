@@ -1,0 +1,13 @@
+[
+  {
+    "url": "firmware/ZT3L_lamp_CW_debug_UG_1.0.11.bin",
+    "manufacturerCode": 4417,
+    "imageType": 54180,
+    "fileVersion": 269170309,
+    "fileSize": 287186,
+    "sha512": "7448c4959824e28a5bf1356ff7f17de0a56179c93b3d0128466634613fecc852ba2acd91eae8748d608afea8bd2cf8c654433aa36bb5c2490f08d613c5484753",
+    "fileName": "ZT3L_lamp_CW_debug_UG_1.0.11.bin",
+    "otaHeaderString": "ZT3L CCT 1.0.11",
+    "fileVersionString": "1.0.11"
+  }
+]

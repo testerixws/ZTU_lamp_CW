@@ -1,0 +1,13 @@
+[
+  {
+    "url": "firmware/ZTU_lamp_CW_UG_1.0.11.bin",
+    "manufacturerCode": 4417,
+    "imageType": 54179,
+    "fileVersion": 269170309,
+    "fileSize": 279010,
+    "sha512": "111446ec6f5896a5bb8a6eb7bb6db3c4d62e883611be63bb9fa53eafd5e314169d43b6529369a29d4fb0bc2ef18caa554e1ebb9d669d1a91244db74b0255b85d",
+    "fileName": "ZTU_lamp_CW_UG_1.0.11.bin",
+    "otaHeaderString": "ZTU CCT 1.0.11",
+    "fileVersionString": "1.0.11"
+  }
+]
