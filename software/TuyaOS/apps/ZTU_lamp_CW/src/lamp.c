@@ -11,7 +11,6 @@
 #include "tkl_zcl_scene.h"
 #include "tkl_gpio.h"
 #include "tkl_pwm.h"
-#include "lamp_curve.h"
 #include "lamp_debug.h"
 #include <string.h>
 
@@ -73,8 +72,8 @@ STATIC BOOL_T started, pwm_ready, dirty, pairing, reset_pending;
 STATIC BOOL_T count_window, clear_count_pending;
 /* Метки времени SDK в мс modulo 2^32; сравниваются только unsigned-разностью. */
 STATIC UINT32_T count_started, changed_at;
-/* Последние успешные duty в 0..1000; sentinel заставляет применить начальный свет. */
-STATIC UINT16_T last_cold = 0xFFFF, last_warm = 0xFFFF;
+/* 0 означает GPIO low, ненулевое значение — последний успешный duty. */
+STATIC UINT16_T last_cold, last_warm;
 /* Однократное решение по начальному событию SDK. Не является копией NVRAM. */
 STATIC BOOL_T boot_network_seen, initial_join_pending;
 STATIC TAL_ZG_NWK_STATUS_E network_status = TAL_ZG_NWK_IDLE;
@@ -395,19 +394,49 @@ STATIC VOID_T changed(VOID_T)
     publish_state();
 }
 
-/* Совпадает с ESP32: в середине оба плеча ~98.32%, сумма не нормируется.
- * Рост mired делает свет теплее. Таблица исключает pow/libm из цикла 50 мс. */
-/** @brief Вычисляет PWM по неизменной нелинейной кривой и текущему Level.
- * @param percent: доля плеча 0..100, обеспечивается диапазоном CCT 200..400.
- * @return Duty 0..983 в тысячных долях периода.
- * @note Читает level и таблицу; аппаратных эффектов нет. Вызывается pwm_apply.
+/** @brief Преобразует долю тока канала в duty BP5778EJ.
+ * @param brightness: Level 0..254; share: доля канала в диапазоне CCT.
+ * @return Duty в тысячных долях периода; 0 означает выключенный канал.
  */
-STATIC UINT16_T duty(UINT16_T percent)
+STATIC UINT16_T duty(UINT8_T brightness, UINT16_T share)
 {
-    /* Curve is in millionths. Keep the ESP32 maximum and level/255 scaling,
-     * avoiding libm's incompatible __errno call on this TC32 toolchain. */
-    UINT32_T curve = lamp_curve_ppm[percent];
-    return (UINT16_T)(level >= 254 ? curve / 1000 : curve * level / 255000UL);
+    /* BP5778EJ filters PWM before dimming. Estimate the 0.7–2.3 V
+     * dimming range at 3.3 V high as 213–697 per mille. */
+    const UINT32_T full = 254UL * (LAMP_CCT_MAX - LAMP_CCT_MIN);
+    UINT32_T current = (UINT32_T)brightness * share;
+    return current ? (UINT16_T)(213 + (484UL * current + full - 1) / full) : 0;
+}
+
+STATIC OPERATE_RET lamp_gpio_low(TUYA_GPIO_NUM_E pin)
+{
+    const TUYA_GPIO_BASE_CFG_T cfg = {
+        .mode = TUYA_GPIO_PUSH_PULL, .direct = TUYA_GPIO_OUTPUT, .level = TUYA_GPIO_LEVEL_LOW,
+    };
+    return tkl_gpio_init(pin, &cfg);
+}
+
+STATIC VOID_T pwm_channel_apply(TUYA_PWM_NUM_E channel, TUYA_GPIO_NUM_E pin,
+                                UINT16_T next, UINT16_T *last)
+{
+    OPERATE_RET ret;
+    if (next == *last) return;
+
+    if (!next) {
+        ret = lamp_gpio_low(pin);
+    } else if (!*last) {
+        /* tkl_pwm_duty_set alone cannot switch the pin back from GPIO. */
+        const TUYA_PWM_BASE_CFG_T cfg = {
+            .duty = next, .frequency = LAMP_PWM_FREQUENCY_HZ, .polarity = TUYA_PWM_POSITIVE,
+        };
+        ret = tkl_pwm_init(channel, &cfg);
+        if (ret == OPRT_OK) ret = tkl_pwm_start(channel);
+        if (ret != OPRT_OK) lamp_gpio_low(pin);
+    } else {
+        ret = tkl_pwm_duty_set(channel, next);
+    }
+
+    if (ret == OPRT_OK) *last = next;
+    else LAMP_ERROR("pwm_channel_apply", ret);
 }
 /** @brief Применяет свет или временную индикацию commissioning к двум PWM.
  * @param Нет.
@@ -417,26 +446,17 @@ STATIC UINT16_T duty(UINT16_T percent)
 STATIC VOID_T pwm_apply(VOID_T)
 {
     UINT16_T cold = 0, warm = 0;
-    INT32_T delta = (INT32_T)state.cct - LAMP_CCT_DEFAULT;
-    UINT32_T now = tal_system_get_millisecond();
     if (!pwm_ready) return;
     if (pairing) {
         /* Pairing indication does not change or persist the user state. */
-        warm = ((now / 500) & 1) ? 100 : 0;
+        if ((tal_system_get_millisecond() / 500) & 1)
+            warm = duty(25, LAMP_CCT_MAX - LAMP_CCT_MIN);
     } else if (state.on) {
-        warm = duty(delta >= 0 ? 100 : (UINT16_T)(100 + delta));
-        cold = duty(delta <= 0 ? 100 : (UINT16_T)(100 - delta));
+        warm = duty(level, state.cct - LAMP_CCT_MIN);
+        cold = duty(level, LAMP_CCT_MAX - state.cct);
     }
-    if (cold != last_cold) {
-        OPERATE_RET ret = tkl_pwm_duty_set(TUYA_PWM_NUM_0, cold);
-        if (ret == OPRT_OK) last_cold = cold;
-        else LAMP_ERROR("tkl_pwm_duty_set(CW)", ret);
-    }
-    if (warm != last_warm) {
-        OPERATE_RET ret = tkl_pwm_duty_set(TUYA_PWM_NUM_1, warm);
-        if (ret == OPRT_OK) last_warm = warm;
-        else LAMP_ERROR("tkl_pwm_duty_set(WW)", ret);
-    }
+    pwm_channel_apply(TUYA_PWM_NUM_0, LAMP_PWM_COLD_PIN, cold, &last_cold);
+    pwm_channel_apply(TUYA_PWM_NUM_1, LAMP_PWM_WARM_PIN, warm, &last_warm);
 }
 
 /** @brief Устанавливает PC2/PC3 в безопасный низкий уровень до старта PWM.
@@ -446,42 +466,34 @@ STATIC VOID_T pwm_apply(VOID_T)
  */
 OPERATE_RET lamp_early_init(VOID_T)
 {
-    TUYA_GPIO_BASE_CFG_T cfg = {
-        .mode = TUYA_GPIO_PUSH_PULL, .direct = TUYA_GPIO_OUTPUT, .level = TUYA_GPIO_LEVEL_LOW,
-    };
-    OPERATE_RET ret = tkl_gpio_init(LAMP_PWM_COLD_PIN, &cfg);
+    OPERATE_RET ret = lamp_gpio_low(LAMP_PWM_COLD_PIN);
     if (ret != OPRT_OK) return ret;
-    ret = tkl_gpio_init(LAMP_PWM_WARM_PIN, &cfg);
-    return ret;
+    return lamp_gpio_low(LAMP_PWM_WARM_PIN);
 }
-/** @brief Привязывает каналы 0/1 к PC2/PC3 и запускает PWM 4 кГц с duty=0.
+/** @brief Привязывает каналы 0/1 к PC2/PC3. PWM включается при ненулевом duty.
  * @param Нет.
  * @return OPRT_OK либо первый код ошибки TKL; при ошибке pwm_ready остаётся FALSE.
  * @note Настраивает периферию; вызывается один раз lamp_start после производственного теста SDK.
  */
 STATIC OPERATE_RET pwm_init(VOID_T)
 {
-    TUYA_PWM_BASE_CFG_T cfg = {
-        .duty = 0, .frequency = LAMP_PWM_FREQUENCY_HZ, .polarity = TUYA_PWM_POSITIVE,
-    };
     OPERATE_RET ret;
     UINT8_T ch;
     LAMP_LOG("LAMP PWM CW=PC2 WW=PC3 frequency=%uHz duty=0..1000", LAMP_PWM_FREQUENCY_HZ);
+
     ret = tkl_pwm_mapping_to_gpio(0, LAMP_PWM_COLD_PIN);
-    LAMP_RESULT("tkl_pwm_mapping_to_gpio(CW)", ret);
-    if (ret != OPRT_OK) return ret;
+
+    LAMP_RESULT("tkl_pwm_mapping_to_gpio(CW)", ret);    
+    if (ret != OPRT_OK) 
+        return ret;
+
     ret = tkl_pwm_mapping_to_gpio(1, LAMP_PWM_WARM_PIN);
+
     LAMP_RESULT("tkl_pwm_mapping_to_gpio(WW)", ret);
     if (ret != OPRT_OK) return ret;
     for (ch = 0; ch < 2; ch++) {
         ret = tkl_pwm_idle_level_set(ch, 0);
         LAMP_LOG("SDK tkl_pwm_idle_level_set ch=%u ret=%d", ch, (int)ret);
-        if (ret != OPRT_OK) return ret;
-        ret = tkl_pwm_init(ch, &cfg);
-        LAMP_LOG("SDK tkl_pwm_init ch=%u ret=%d", ch, (int)ret);
-        if (ret != OPRT_OK) return ret;
-        ret = tkl_pwm_start(ch);
-        LAMP_LOG("SDK tkl_pwm_start ch=%u ret=%d", ch, (int)ret);
         if (ret != OPRT_OK) return ret;
     }
     pwm_ready = TRUE;
@@ -499,6 +511,7 @@ STATIC VOID_T power_cycle_register(VOID_T)
     TUYA_RESET_REASON_E reason = tal_system_get_reset_reason(NULL);
     TAL_KV_STATUS_T ret = tal_kv_flash_read(KV_POWER_COUNT, 1, &count);
     LAMP_LOG("FLASH power_count read ret=%d count=%u", (int)ret, count);
+
     if (ret != TAL_KV_SUCC && ret != TAL_KV_KEY_NO_FOUND) {
         LAMP_ERROR("tal_kv_flash_read(power_count)", ret); return;
     }
@@ -511,9 +524,13 @@ STATIC VOID_T power_cycle_register(VOID_T)
     reset_pending = count >= LAMP_POWER_CYCLE_COUNT;
     LAMP_LOG("LAMP power_cycle count=%u threshold=%u reason=%u window_ms=%u",
              count, LAMP_POWER_CYCLE_COUNT, (unsigned)reason, LAMP_POWER_CYCLE_WINDOW_MS);
+
     if (reset_pending) count = 0;
+
     ret = tal_kv_flash_write(KV_POWER_COUNT, 1, &count);
+
     LAMP_LOG("FLASH power_count write ret=%d count=%u reset_pending=%u", (int)ret, count, reset_pending);
+
     if (ret != TAL_KV_SUCC) {
         LAMP_ERROR("tal_kv_flash_write(power_count)", ret);
         reset_pending = FALSE;
@@ -553,23 +570,36 @@ OPERATE_RET lamp_start(VOID_T)
         restored = TRUE;
     }
     LAMP_LOG("FLASH light_state read ret=%d valid=%u (0=defaults)", (int)kv_ret, restored);
+
     (void)restored;
+
     if (kv_ret != TAL_KV_SUCC && kv_ret != TAL_KV_KEY_NO_FOUND)
         LAMP_ERROR("tal_kv_flash_read(light_state)", kv_ret);
+
     startup_load();
     startup_apply();
     lamp_debug_state();
     ret = pwm_init();
-    if (ret != OPRT_OK) return ret;
+
+    if (ret != OPRT_OK) 
+        return ret;
+
     publish_state();
     startup_publish();
     power_cycle_register();
     ret = tal_sw_timer_create(timer_callback, NULL, &tick_timer);
+
     LAMP_RESULT("tal_sw_timer_create(lamp)", ret);
-    if (ret != OPRT_OK) return ret;
+
+    if (ret != OPRT_OK) 
+        return ret;
+
     ret = tal_sw_timer_start(tick_timer, LAMP_TICK_MS, TAL_TIMER_CYCLE);
     LAMP_RESULT("tal_sw_timer_start(lamp)", ret);
-    if (ret != OPRT_OK) return ret;
+
+    if (ret != OPRT_OK) 
+        return ret;
+
     started = TRUE;
     pwm_apply();
     return OPRT_OK;
@@ -647,6 +677,7 @@ VOID_T lamp_tick(VOID_T)
             LAMP_LOG("FLASH power_count cleared");
         } else LAMP_ERROR("tal_kv_flash_write(clear_count)", ret);
     }
+
     if (level_transition.active) {
         UINT8_T next = (UINT8_T)transition_value(&level_transition, now);
         if (next != level) { level = next; update = TRUE; }
@@ -660,20 +691,33 @@ VOID_T lamp_tick(VOID_T)
         if (next != state.cct) { state.cct = next; update = TRUE; }
     }
     if (update) changed();
-    if (republish_pending) { republish_pending = FALSE; publish_state(); startup_publish(); }
+
+    if (republish_pending) { 
+        republish_pending = FALSE; 
+        publish_state(); 
+        startup_publish(); 
+    }
     remaining = level_transition.active ? (level_transition.duration - (now - level_transition.started) + 99) / 100 : 0;
     write_attr(5, CLUSTER_LEVEL_CONTROL_CLUSTER_ID, 0x0001, remaining, ATTR_INT16U_ATTRIBUTE_TYPE);
+
     remaining = cct_transition.active ? (cct_transition.duration - (now - cct_transition.started) + 99) / 100 : 0;
     write_attr(6, CLUSTER_COLOR_CONTROL_CLUSTER_ID, 0x0002, remaining, ATTR_INT16U_ATTRIBUTE_TYPE);
-    if (update && !level_transition.active && !cct_transition.active) lamp_debug_state();
+    
+    if (update && !level_transition.active && !cct_transition.active) 
+        lamp_debug_state();
+    
     pwm_apply();
-    if (startup_dirty && now - startup_retry_at >= LAMP_SAVE_DELAY_MS) startup_save();
+    
+    if (startup_dirty && now - startup_retry_at >= LAMP_SAVE_DELAY_MS) 
+        startup_save();
+
     if (dirty && !level_transition.active && !cct_transition.active && now - changed_at >= LAMP_SAVE_DELAY_MS) {
         TAL_KV_STATUS_T ret = light_state_save();
         if (ret == TAL_KV_SUCC) { dirty = FALSE; LAMP_LOG("FLASH light_state saved"); }
         else { changed_at = now; LAMP_ERROR("tal_kv_flash_write(light_state)", ret); }
     }
 }
+
 /** @brief Обрабатывает события SDK и принимает однократное решение о первичном Join.
  * @param status: TAL_ZG_NWK_STATUS_E из tal_network_mgr.h.
  * @return Нет.
@@ -765,12 +809,26 @@ STATIC TAL_MSG_RET_E level_command(TAL_ZCL_MSG_T *msg)
     UINT16_T target = level;
     UINT32_T duration = 0;
     UINT8_T *p = msg->payload;
-    if (command > 7) return ZCL_MSG_RET_UNSUP_COMMAND;
-    if (!payload_length(msg, required, !with_onoff)) return ZCL_MSG_RET_INVALID_VALUE;
+
+    if (command > 7) 
+        return ZCL_MSG_RET_UNSUP_COMMAND;
+
+    /* Zigbee2MQTT can append OptionsMask and OptionsOverride to WithOnOff too. */
+    if (!payload_length(msg, required, TRUE)) return ZCL_MSG_RET_INVALID_VALUE;
+    
     if (!with_onoff && !execute_when_off(msg, required)) return ZCL_MSG_RET_SUCCESS;
+
     if (base == 0) {
-        if (p[0] == 255) return ZCL_MSG_RET_INVALID_VALUE;
-        target = p[0]; duration = duration_ms(read_le16(p + 1));
+        if (p[0] == 255) 
+            return ZCL_MSG_RET_INVALID_VALUE;
+
+        target = p[0]; 
+        duration = duration_ms(read_le16(p + 1));
+
+        /* Brightness 0 also turns off when sent as plain MoveToLevel. */
+        if (!target) 
+            with_onoff = TRUE;
+
     } else if (base == 1) {
         if (p[0] > 1 || p[1] == 0 || p[1] == 255) return ZCL_MSG_RET_INVALID_VALUE;
         target = p[0] == 0 ? 254 : (with_onoff ? 0 : 1);
@@ -784,12 +842,16 @@ STATIC TAL_MSG_RET_E level_command(TAL_ZCL_MSG_T *msg)
         return ZCL_MSG_RET_SUCCESS;
     }
     if (with_onoff && target != 0) state.on = 1;
+
     transition_start(&level_transition, level, target, duration, with_onoff);
+
     if (!level_transition.active) {
         level = (UINT8_T)target;
-        if (with_onoff && target == 0) state.on = 0;
+        if (with_onoff && target == 0) state.on = 0;    
     }
-    changed(); pwm_apply();
+
+    changed(); 
+    pwm_apply();
     return ZCL_MSG_RET_SUCCESS;
 }
 /** @brief Исполняет MoveTo/Move/Step ColorTemperature и StopMoveStep.
@@ -839,7 +901,10 @@ STATIC TAL_MSG_RET_E color_command(TAL_ZCL_MSG_T *msg)
     }
     transition_start(&cct_transition, state.cct, target, duration, FALSE);
     if (!cct_transition.active) state.cct = target;
-    changed(); pwm_apply();
+
+    changed(); 
+    pwm_apply();
+
     return ZCL_MSG_RET_SUCCESS;
 }
 /** @brief Маршрутизирует cluster-specific ZCL в управление лампой.
@@ -857,7 +922,9 @@ TAL_MSG_RET_E lamp_command(TAL_ZCL_MSG_T *msg)
         level_transition.active = FALSE;
         state.on = msg->command == 2 ? !state.on : msg->command;
         if (state.on && level == 0) level = state.last_level;
-        changed(); pwm_apply();
+
+        changed(); 
+        pwm_apply();
         return ZCL_MSG_RET_SUCCESS;
     }
     if (msg->cluster == CLUSTER_LEVEL_CONTROL_CLUSTER_ID) return level_command(msg);

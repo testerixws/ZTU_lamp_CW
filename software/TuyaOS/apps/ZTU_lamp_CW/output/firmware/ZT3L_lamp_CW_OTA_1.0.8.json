@@ -1,0 +1,13 @@
+[
+  {
+    "url": "firmware/ZT3L_lamp_CW_UG_1.0.8.bin",
+    "manufacturerCode": 4417,
+    "imageType": 54180,
+    "fileVersion": 268973701,
+    "fileSize": 279010,
+    "sha512": "db27b94d76fffc44783ca98f19c0f8d26aa8a06554e084132db20b7a1962d828e30e378d88e8f9edc6e966b49a7b2d031bfad5d1318cdb3654cc930938d958ca",
+    "fileName": "ZT3L_lamp_CW_UG_1.0.8.bin",
+    "otaHeaderString": "ZT3L CCT 1.0.8",
+    "fileVersionString": "1.0.8"
+  }
+]

@@ -176,18 +176,18 @@ def read_ota_header(path):
 
 
 def publish_ota_index(ug, index, version_string, image_type, version, image):
-    """Опубликовать JSON рядом с UG в плоском каталоге версии, перечитав оба."""
+    """Подготовить временный JSON для HA: URL всегда firmware/<имя UG>."""
     fields, payload = read_ota_header(ug)
     expected = {"manufacturerCode": MANUFACTURER_CODE, "imageType": image_type, "fileVersion": version}
     if fields != expected or payload != image:
         raise ValueError("UG identity, requested version or application payload mismatch")
     staged_index = index.with_suffix(".json.tmp")
     try:
-        record = {"url": ug.name, **ota_metadata(ug),
+        record = {"url": "firmware/" + ug.name, **ota_metadata(ug),
                   "fileVersionString": version_string}
         staged_index.write_text(json.dumps([record], indent=2) + "\n", encoding="utf-8")
         records = json.loads(staged_index.read_text(encoding="utf-8"))
-        copied_fields, copied_payload = read_ota_header(index.parent / records[0]["url"])
+        copied_fields, copied_payload = read_ota_header(ug)
         if (records != [record] or copied_fields != expected or copied_payload != image
                 or ota_metadata(ug) != {key: record[key] for key in ota_metadata(ug)}):
             raise ValueError("OTA JSON round-trip or published UG verification failed")
@@ -205,18 +205,18 @@ def ota_variant(index):
 
 
 def publish_latest_ota(ug, index):
-    """Обновить последний OTA-образ своего модуля/режима в output/firmware.
+    """Обновить последнюю OTA-пару своего модуля/режима в output/firmware.
 
-    Все файлы сборки, включая JSON, остаются в плоском каталоге версии.
-    В общей firmware хранятся только UG. Образы других модулей/режимов
+    В каталоге версии нет OTA JSON; там остаются UG и остальные файлы сборки.
+    Общая firmware хранит UG и JSON всех модулей/режимов. Остальные варианты
     сохраняются. До проверки staging прежнее содержимое не меняется.
     """
     expected = ota_metadata(ug)
     records = json.loads(index.read_text(encoding="utf-8"))
     if len(records) != 1 or any(records[0].get(k) != v for k, v in expected.items()):
         raise ValueError("Latest OTA index does not match UG")
-    if (index.parent / records[0]["url"]).read_bytes() != ug.read_bytes():
-        raise ValueError("Archive OTA URL does not match UG")
+    if records[0]['url'] != 'firmware/' + ug.name:
+        raise ValueError("OTA URL must be firmware/<UG filename>")
     root = OUTPUT.resolve()
     root.mkdir(parents=True, exist_ok=True)
     staged = root / (".ota-stage-" + uuid.uuid4().hex)
@@ -240,9 +240,22 @@ def publish_latest_ota(ug, index):
             shutil.copy2(old_ug, staged / old_ug.name)
             if (staged / old_ug.name).read_bytes() != old_ug.read_bytes():
                 raise ValueError('Preserved OTA copy verification failed')
+            old_index = firmware / old_ug.name.replace('_UG_', '_OTA_').replace('.bin', '.json')
+            if old_index.exists():
+                old_records = json.loads(old_index.read_text(encoding='utf-8'))
+                if (len(old_records) != 1 or old_records[0]['url'] != 'firmware/' + old_ug.name
+                        or any(old_records[0].get(k) != v for k, v in ota_metadata(old_ug).items())):
+                    raise ValueError('Preserved OTA JSON does not match UG')
+                shutil.copy2(old_index, staged / old_index.name)
+                if (staged / old_index.name).read_bytes() != old_index.read_bytes():
+                    raise ValueError('Preserved OTA JSON copy verification failed')
         shutil.copy2(ug, staged / ug.name)
         if ota_metadata(staged / ug.name) != expected:
             raise ValueError("Latest OTA copy verification failed")
+        target_index = staged / index.name
+        target_index.write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
+        if json.loads(target_index.read_text(encoding='utf-8')) != records:
+            raise ValueError('Latest OTA JSON round-trip failed')
         if firmware.exists():
             firmware.rename(previous)
         try:
@@ -305,7 +318,10 @@ def main():
     version_output.mkdir(parents=True, exist_ok=True)
     # Удалить прежний индекс именно этой сборки ДО запуска любых инструментов.
     # При ошибке компиляции он не должен рекламировать предыдущий результат.
-    ota_index = version_output / f"{artifact_name}_OTA_{args.version}.json"
+    # OTA JSON готовится вне архива, в firmware публикуется вместе с UG.
+    ota_index = BUILD / 'ota_indexes' / artifact_name / f"{artifact_name}_OTA_{args.version}.json"
+    ota_index.parent.mkdir(parents=True, exist_ok=True)
+    (version_output / ota_index.name).unlink(missing_ok=True)
     summary_path = version_output / f"{artifact_name}_build_summary_{args.version}.txt"
     ota_index.unlink(missing_ok=True)
     summary_path.unlink(missing_ok=True)
@@ -408,7 +424,7 @@ def main():
         ug.write_bytes(packed.read_bytes())
         publish_ota_index(ug, ota_index, args.version, image_type, version, image)
         # Размеры, SHA-256/SHA-512 всех конечных файлов также доступны отдельно.
-        artifacts = [elf, version_output / f"{artifact_name}_{args.version}.lst", qio, ug, ota_index]
+        artifacts = [elf, version_output / f"{artifact_name}_{args.version}.lst", qio, ug]
         manifest = {"version": args.version, "applicationVersion": application_version,
                     "otaFileVersion": version, "zigbeeSdkVersion": sdk_version,
                     "files": [{"file": p.relative_to(version_output).as_posix(), "fileSize": p.stat().st_size,
@@ -420,13 +436,13 @@ def main():
         purposes = ["ELF: исполняемый образ и символы для отладки",
                     "LST: дизассемблирование и карта символов",
                     "QIO: первоначальная проводная прошивка с загрузчиком; не для OTA",
-                    "UG: образ для Zigbee OTA-обновления",
-                    "OTA JSON: индекс Zigbee2MQTT; путь url относится к каталогу версии"]
+                    "UG: образ для Zigbee OTA-обновления"]
         summary = build_summary(args.module, args.debug, args.version, application_version,
             version, sdk_version, len(image), list(zip(artifacts, purposes)) + [
                 (manifest_path, "Manifest: размеры и SHA-256/SHA-512 выходных файлов"),
                 (summary_path, "Сводка сборки: версия и назначение файлов"),
-                (OUTPUT / "firmware" / ug.name, "Последний OTA UG своего модуля/режима; заменяется его следующей сборкой")])
+                (OUTPUT / "firmware" / ug.name, "Последний OTA UG своего модуля/режима"),
+                (OUTPUT / "firmware" / ota_index.name, "OTA JSON для HA; url: firmware/<имя UG>")])
         summary_path.write_text(summary, encoding="utf-8")
         publish_latest_ota(ug, ota_index)
         save_release_version(args.version)
@@ -441,6 +457,8 @@ def main():
         ota_index.unlink(missing_ok=True)
         summary_path.unlink(missing_ok=True)
         raise
+    finally:
+        ota_index.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
