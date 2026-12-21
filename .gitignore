@@ -8,3 +8,4 @@ software/TuyaOS/*
 !software/TuyaOS/apps/
 software/TuyaOS/apps/*
 !software/TuyaOS/apps/ZTU_lamp_CW
+!software/TuyaOS/apps/ZTU_Switch

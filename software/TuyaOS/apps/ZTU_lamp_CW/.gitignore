@@ -1,4 +1,5 @@
 _build/
-#output/
+output/*
+!output/firmware/
 __pycache__/
 tests/
