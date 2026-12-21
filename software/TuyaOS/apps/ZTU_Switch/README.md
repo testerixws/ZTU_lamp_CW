@@ -31,7 +31,13 @@ Zigbee Router публикует endpoint 1 с Basic, Identify и серверо
 .\build.ps1 -Module ZTU
 ```
 
-Текущая версия задана в `include/app_config.h`. Параметр `-Version 0.1.0` переопределяет номер для одного запуска, как у лампы. Версия 0.1.0 кодируется в Basic ApplicationVersion как `0x10`. Сборка берёт TC32, заголовки, исходники и Router-библиотеки из штатного `TLSR8258_TuyaOS-3.12.0`. Карты линковки сохраняются в `_build/0.1.0/ZTU/debug/` и `_build/0.1.0/ZTU/release/`. Готовые ELF, QIO и UG находятся в `output/<version>/`.
+Диагностика запуска — [подключение PC4 и ожидаемые сообщения](HARDWARE.md#uart-debug--проверка-запуска).
+
+Для воспроизведения проверки добавить `-Version 0.1.1`. Без параметра используется SWITCH_RELEASE_VERSION из include/app_config.h. Явная версия действует один раз. `-NewRelease` повышает номер и сохраняет его после успешной сборки. Обе команды без указания версии перезаписывают результаты текущей версии.
+
+Сборка по образцу лампы использует SDK в родительском дереве Lamp_CW_ZTU/software/TuyaOS. Карты находятся в `_build/<version>/ZTU/debug/` и `release/`. ELF, LST, QIO, UG, сводка и манифест находятся в `output/<version>/`. Архивные пары UG/JSON сохраняются в `output/firmware/`. Для одного устройства выбирать только один вариант Debug или Release.
+
+Следующая таблица относится к предыдущей сборке 0.1.0. Файлы QIO на диске отличаются от указанных размеров и хешей. Для 0.1.1 использовать манифесты.
 
 | Артефакт в `output/0.1.0/` | Размер, байт | SHA-256 |
 | --- | ---: | --- |
@@ -94,3 +100,25 @@ ZTU_Switch/
 Локальный `.gitignore` исключает промежуточные файлы и образы сборки. Исходники и документация находятся в рабочей папке.
 
 [Текущий план и критерии проверки](ROADMAP.md) · [Схема и GPIO](HARDWARE.md) · [История версий](CHANGELOG.md)
+
+### Диагностика Zigbee2MQTT в 0.1.4 Debug
+
+При старте найти NET ieee и сопоставить с ieee_address в zigbee2mqtt/bridge/devices. NET current показывает состояние при первом опросе, event — события или изменения при начальном опросе. Повтор одного статуса подавляется. JOIN_OK подтверждает присоединение со стороны устройства. POWER_ON_ONLINE означает старт с сохранённой сетью. Состояние интервью проверять на координаторе через bridge/event и bridge/devices.
+
+При JOIN_TIMEOUT и отсутствии устройства открыть сеть и удерживать кнопку 10 с после завершения поиска. Это инициирует выход из прежней сети и новое присоединение. Если выключатель уже в списке, сначала проверить interview_state и supported без сброса. Для model_id ZTU_Switch предусмотрен external_converters/ZTU_Switch.mjs.
+
+KEY — локальная кнопка, STATE — обновление локального атрибута OnOff, ZCL — команды, переданные SDK приложению. Фактическое положение контактов не измеряется. TRACE dropped сообщает о переполнении очереди диагностики.
+
+### Подсветка и Zigbee2MQTT 0.1.5
+
+После прошивки заменить external_converters/ZTU_Switch.mjs на стороне Zigbee2MQTT рядом с configuration.yaml в каталоге external_converters. В Zigbee2MQTT 2.14.4 проверить advanced.enable_external_js и загрузку файла через zigbee2mqtt/bridge/converters. Перезапустить Zigbee2MQTT, проверить описание ZTU single switch with configurable backlight и выполнить Reconfigure. Повторный Join не требуется. Для MQTT bridge/request/device/configure использовать {"id":"0xa4c138cf71c029b0"} с текущим префиксом.
+
+EP1, genOnOff, атрибут 0xF101 enum8. off=0 гасит LED, normal=1 повторяет состояние реле, inverted=2 светится при Off. Во время поиска сети мигание приоритетно. Проверка через /set с {"backlight_mode":"inverted"}, затем /get с {"backlight_mode":""}. Перед выключением питания выждать 2 с после последнего изменения. KV 0 v2 сохраняет размер 3 байта. Последний байт содержит состояние в бите 0 и режим в битах 1–2. v1 читается с normal. При откате на 0.1.4 старая прошивка не читает v2.
+
+Вкладка отчётности должна показать genOnOff.onOff 0/300 после Reconfigure. При диагностике смотреть zigbee2mqtt/bridge/state и zigbee2mqtt/<имя>/availability. В HA для этой регистрации требуются оба online. Если изображение из конвертера не появилось, задать icon в параметрах устройства по URL https://www.zigbee2mqtt.io/images/devices/TS0001_switch_1_gang.png. Источник изображения https://www.zigbee2mqtt.io/devices/TS0001_switch_1_gang.html
+
+### Тест OTA 0.1.5 → 0.1.6 Debug
+
+После сборки запустить python -B package_ota.py 0.1.5 0.1.6. Из output/0.1.6/ZTU_Switch_debug_Z2M_0.1.6.zip извлечь JSON рядом с configuration.yaml Zigbee2MQTT, а UG в firmware/ рядом с ним. Содержимое существующего каталога firmware сохранить. Индекс для ламп не заменять.
+
+Отправить в zigbee2mqtt/bridge/request/device/ota_update/check сообщение {"id":"0xa4c138cf71c029b0","url":"ZTU_Switch_debug_OTA_0.1.6.json"}. Проверить update_available и source. При совпадении UG отправить тот же payload в zigbee2mqtt/bridge/request/device/ota_update/update. OTA FileVersion 17118853 → 17184389. Не использовать QIO по радио. Дождаться BOOT 0.1.6 и возврата в сеть. При первом переходе события OTA start/end отсутствуют в старой прошивке. Повторить check после перезапуска.

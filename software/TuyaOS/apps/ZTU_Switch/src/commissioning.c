@@ -1,4 +1,5 @@
 #include "app_config.h"
+#include "switch_debug.h"
 #include "commissioning.h"
 #include "tal_network_mgr.h"
 #include "tal_network_recovery.h"
@@ -12,6 +13,7 @@ static BOOL_T restore_recovery_pending;
 
 VOID_T tal_zg_nwk_status_changed_callback(TAL_ZG_NWK_STATUS_E status)
 {
+    SWITCH_TRACE(NULL, status, 0);
     switch (status) {
     case TAL_ZG_NWK_POWER_ON_LEAVE:
         if (!boot_seen) {
@@ -79,11 +81,16 @@ VOID_T commissioning_service(VOID_T)
     reset = reset_pending;
     reset_pending = FALSE;
     initial_join_pending = FALSE;
-    if (reset ? !clear_previous_recovery() : tal_zg_nwk_recovery_is_available()) return;
+    if (reset ? !clear_previous_recovery() : tal_zg_nwk_recovery_is_available()) {
+        SWITCH_LOG("NET join skipped recovery reset=%d\r\n", (int)reset);
+        return;
+    }
+    SWITCH_LOG("NET request reset=%d timeout_ms=%d\r\n", (int)reset, SWITCH_JOIN_TIMEOUT_MS);
 
     /* Callbacks can arrive synchronously from the SDK. */
     joining = TRUE;
     if (!tal_zg_join_start(SWITCH_JOIN_TIMEOUT_MS)) {
+        SWITCH_LOG("NET request refused\r\n");
         joining = FALSE;
         if (recovery_disabled) {
             recovery_disabled = FALSE;

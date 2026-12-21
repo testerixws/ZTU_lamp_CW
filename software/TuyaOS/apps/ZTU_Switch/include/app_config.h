@@ -3,7 +3,7 @@
 
 #include "tuya_cloud_types.h"
 
-#define SWITCH_RELEASE_VERSION "0.1.0"
+#define SWITCH_RELEASE_VERSION "0.1.6"
 
 /* Tuya GPIO numbering for TLSR8258, as defined in tkl_platform_types.h. */
 #define SWITCH_RELAY_SET_PIN TUYA_GPIO_NUM_19    /* PC3 */
@@ -20,6 +20,10 @@
 #define SWITCH_JOIN_LED_STEP_MS 250
 #define SWITCH_ENDPOINT 1
 #define SWITCH_ATTR_ON_OFF 0x0000
+#define SWITCH_ATTR_BACKLIGHT 0xF101
+#define BACKLIGHT_OFF 0
+#define BACKLIGHT_NORMAL 1
+#define BACKLIGHT_INVERTED 2
 #define SWITCH_ATTR_STARTUP_ON_OFF 0x4003
 
 #define SWITCH_STARTUP_OFF 0x00

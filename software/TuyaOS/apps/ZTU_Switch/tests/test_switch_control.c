@@ -71,6 +71,10 @@ OPERATE_RET tal_zg_write_attribute(UINT8_T ep, UINT16_T cluster, UINT16_T attr,
         assert(type == ATTR_BOOLEAN_ATTRIBUTE_TYPE);
         reported = *(UINT8_T *)data;
     } else {
+        if (attr == SWITCH_ATTR_BACKLIGHT) {
+            assert(type == ATTR_ENUM8_ATTRIBUTE_TYPE && *(UINT8_T *)data <= 2);
+            return OPRT_OK;
+        }
         assert(attr == SWITCH_ATTR_STARTUP_ON_OFF && type == ATTR_ENUM8_ATTRIBUTE_TYPE);
         published_startup = *(UINT8_T *)data;
     }
@@ -111,7 +115,7 @@ static void check_commands_and_save(void)
     switch_control_service(6099);
     assert(writes == 1);
     switch_control_service(6100);
-    assert(writes == 2 && saved[0] == 1 && saved[1] == SWITCH_STARTUP_PREVIOUS && saved[2] == 1);
+    assert(writes == 2 && saved[0] == 2 && saved[1] == SWITCH_STARTUP_PREVIOUS && saved[2] == 3);
     switch_control_service(7100);
     assert(writes == 2);
 
@@ -128,6 +132,23 @@ int main(int argc, char **argv)
         check_commands_and_save();
         return 0;
     }
+    if (!strcmp(argv[1], "backlight")) {
+        UINT8_T v = 0;
+        TAL_ATTR_REC_T rec = {SWITCH_ATTR_BACKLIGHT, ATTR_ENUM8_ATTRIBUTE_TYPE, 1, &v};
+        switch_control_start();
+        assert(!switch_led_state(FALSE) && switch_led_state(TRUE));
+        for (; v <= 2; ++v) {
+            assert(tal_zg_post_write_attribute_callback(1, CLUSTER_ON_OFF_CLUSTER_ID, &rec) == WRITE_RET_SUCCESS);
+            assert(switch_led_state(TRUE) == (v == 1));
+            assert(switch_led_state(FALSE) == (v == 2));
+            assert(!requested);
+        }
+        assert(tal_zg_post_write_attribute_callback(1, CLUSTER_ON_OFF_CLUSTER_ID, &rec) == WRITE_RET_INVALID_VALUE);
+        switch_control_service(0);
+        switch_control_service(1000);
+        assert(writes == 1 && saved[0] == 2 && saved[2] == 4);
+        return 0;
+    }
     record_exists = TRUE;
     saved[0] = 1;
     saved[1] = SWITCH_STARTUP_TOGGLE;
@@ -140,9 +161,14 @@ int main(int argc, char **argv)
     } else if (strcmp(argv[1], "restart") == 0) {
         reset_reason = TUYA_RESET_REASON_SOFTWARE;
     } else if (strcmp(argv[1], "invalid-record") == 0) {
+        saved[0] = 99;
+    } else if (!strcmp(argv[1], "restore")) {
         saved[0] = 2;
+        saved[1] = SWITCH_STARTUP_PREVIOUS;
+        saved[2] = 5;
     }
     switch_control_start();
+    assert(switch_led_state(FALSE) == (!strcmp(argv[1], "restore")));
     assert(requested == (strcmp(argv[1], "toggle") != 0 && strcmp(argv[1], "invalid-record") != 0));
     return 0;
 }
