@@ -1,5 +1,6 @@
 #include "app_config.h"
 #include "button.h"
+#include "detached.h"
 #include "commissioning.h"
 #include "led.h"
 #include "relay.h"
@@ -53,6 +54,9 @@ OPERATE_RET tuya_init_third(VOID_T)
     return OPRT_OK;
 }
 
+static BOOL_T last_mode, confirming;
+static UINT32_T confirmation_start, last_mode_report;
+
 OPERATE_RET tuya_init_last(VOID_T)
 {
     OPERATE_RET ret;
@@ -62,6 +66,8 @@ OPERATE_RET tuya_init_last(VOID_T)
     SWITCH_LOG("BOOT relay_start=%d\r\n", (int)ret);
     if (ret != OPRT_OK) return ret;
     switch_control_start();
+    last_mode = switch_detached();
+    last_mode_report = (UINT32_T)tal_system_get_millisecond();
     SWITCH_LOG("ZTU_Switch %s: startup configured\r\n", SWITCH_BUILD_VERSION);
     running = TRUE;
     return OPRT_OK;
@@ -81,11 +87,15 @@ OPERATE_RET tuya_main_loop(VOID_T)
 #endif
 
     if (running) {
-        BUTTON_EVENT_E event = button_poll(now_ms);
-        if (event != BUTTON_NONE)
-            SWITCH_TRACE("KEY short=%d hold=%d\r\n", event == BUTTON_SHORT, event == BUTTON_HOLD);
-        if (event == BUTTON_SHORT) relay_toggle();
+        BUTTON_EVENT_E event;
+        button_set_detached(switch_detached());
+        event = button_poll(now_ms);
         if (event == BUTTON_HOLD) commissioning_request_reset();
+        else if (event == BUTTON_MODE) switch_set_mode(!switch_detached());
+        else if (event != BUTTON_NONE) {
+            if (event == BUTTON_SHORT) switch_click();
+            button_send_event(event, switch_detached());
+        }
         if (!relay_is_pulsing()) switch_control_service(now_ms);
     }
 
@@ -103,13 +113,34 @@ OPERATE_RET tuya_main_loop(VOID_T)
 #endif
             commissioning_service();
         }
+        if (!relay_transition_pending()) {
+            BOOL_T changed = last_mode != switch_detached();
+            if (changed) {
+                last_mode = switch_detached();
+                confirmation_start = now_ms;
+                confirming = TRUE;
+            }
+            /* Re-publish after coordinator downtime even without a local rejoin. */
+            if (changed || now_ms - last_mode_report >= 300000UL) {
+                last_mode_report = now_ms;
+                report_mode(last_mode);
+            }
+        }
+        if (confirming) {
+            BOOL_T on;
+            confirming = led_mode_pattern(now_ms - confirmation_start, &on);
+            if (confirming) return led_set(on);
+        }
         joining = commissioning_is_joining();
         if (joining && !was_joining) blink_started_ms = now_ms;
         was_joining = joining;
         if (joining) {
             return led_set(((now_ms - blink_started_ms) / SWITCH_JOIN_LED_STEP_MS) % 2 == 0);
         }
-        return led_set(switch_led_state(relay_is_on()));
+        if (switch_identifying(now_ms)) return led_set((now_ms / 150) % 2 == 0);
+        if (switch_detached() && detached_error((UINT32_T)tal_system_get_millisecond()))
+            return led_set((now_ms / 100) % 2 == 0);
+        return led_set(switch_led_state(switch_state()));
     }
     if (ret != OPRT_OK) return led_set(FALSE);
     return OPRT_OK;

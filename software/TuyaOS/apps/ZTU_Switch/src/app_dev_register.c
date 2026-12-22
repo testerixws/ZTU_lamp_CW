@@ -39,6 +39,7 @@ static TAL_ATTR_T identify[] = {
 };
 
 static TAL_ATTR_T on_off[] = {
+    BASIC_ATTR(SWITCH_ATTR_MODE, ATTR_ENUM8_ATTRIBUTE_TYPE, 1, ATTR_MASK_READABLE | ATTR_MASK_WRITABLE, 0),
     BASIC_ATTR(SWITCH_ATTR_ON_OFF, ATTR_BOOLEAN_ATTRIBUTE_TYPE, 1, ATTR_MASK_READABLE, 0),
     BASIC_ATTR(SWITCH_ATTR_BACKLIGHT, ATTR_ENUM8_ATTRIBUTE_TYPE, 1,
                ATTR_MASK_READABLE | ATTR_MASK_WRITABLE, BACKLIGHT_NORMAL),
@@ -53,13 +54,21 @@ static TAL_CLUSTER_T clusters[] = {
     {CLUSTER_ON_OFF_CLUSTER_ID, on_off, sizeof(on_off) / sizeof(on_off[0])},
 };
 
-static TAL_ENDPOINT_T endpoint = {
+/* Isolate lamp bindings from the coordinator's EP1 reporting binding. */
+static TAL_CLUSTER_T clients[] = {{CLUSTER_ON_OFF_CLUSTER_ID, NULL, 0}};
+static TAL_ENDPOINT_T endpoints[] = {{
     .ep_id = SWITCH_ENDPOINT,
     .profile = ZHA_PROFILE_ID,
     .dev_id = ZG_DEVICE_ID_ON_OFF_LIGHT_SWITCH,
     .server_cluster_sums = sizeof(clusters) / sizeof(clusters[0]),
     .server_cluster_list = clusters,
-};
+}, {
+    .ep_id = SWITCH_CLIENT_EP,
+    .profile = ZHA_PROFILE_ID,
+    .dev_id = ZG_DEVICE_ID_ON_OFF_LIGHT_SWITCH,
+    .client_cluster_sums = 1,
+    .client_cluster_list = clients,
+}};
 
 static TAL_REPORT_TABLE_T report = {
     .direction = TAL_REPORT_DIRECTION_REPORTED,
@@ -85,7 +94,7 @@ OPERATE_RET tuya_init_second(VOID_T)
     };
     OPERATE_RET ret;
     SWITCH_LOG("BOOT second\r\n");
-    ret = tal_zg_endpoint_register(&endpoint, 1);
+    ret = tal_zg_endpoint_register(endpoints, sizeof(endpoints) / sizeof(endpoints[0]));
     SWITCH_LOG("BOOT tal_zg_endpoint_register=%d\r\n", (int)ret);
     if (ret != OPRT_OK) return ret;
     ret = tal_zg_node_config(&node);

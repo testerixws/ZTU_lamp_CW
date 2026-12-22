@@ -10,6 +10,8 @@ static BOOL_T started;
 static BOOL_T pulsing;
 static BOOL_T pulse_target;
 static BOOL_T requested_on;
+static BOOL_T inhibited;
+static BOOL_T set_once;
 static BOOL_T position_known;
 static BOOL_T position_on;
 static OPERATE_RET fault;
@@ -68,7 +70,8 @@ OPERATE_RET relay_service(VOID_T)
         all_off();
         return fault;
     }
-    if (!started || pulsing || (position_known && position_on == requested_on)) {
+    if (!started || pulsing || (!set_once &&
+        (inhibited || (position_known && position_on == requested_on)))) {
         return OPRT_OK;
     }
 
@@ -79,7 +82,8 @@ OPERATE_RET relay_service(VOID_T)
     }
     if (fault != OPRT_OK) return fault;
 
-    pulse_target = requested_on;
+    pulse_target = set_once || requested_on;
+    set_once = FALSE;
     pulsing = TRUE;
     fault = tkl_gpio_write(pulse_target ? SWITCH_RELAY_SET_PIN : SWITCH_RELAY_RESET_PIN,
                            TUYA_GPIO_LEVEL_HIGH);
@@ -87,9 +91,26 @@ OPERATE_RET relay_service(VOID_T)
     return fault;
 }
 
-BOOL_T relay_request(BOOL_T on)
+BOOL_T relay_set_detached(BOOL_T enabled, BOOL_T state)
 {
     if (!started || fault != OPRT_OK) return FALSE;
+    if (enabled == inhibited) return TRUE;
+    inhibited = enabled;
+    requested_on = !enabled && state;
+    /* On entry or boot, establish power once. Reuse an active SET,
+     * wait for an active RESET, and cancel a queued SET on exit. */
+    set_once = enabled && !(pulsing && pulse_target);
+    return TRUE;
+}
+
+BOOL_T relay_transition_pending(VOID_T)
+{
+    return set_once || pulsing || (!inhibited && started && (!position_known || position_on != requested_on));
+}
+
+BOOL_T relay_request(BOOL_T on)
+{
+    if (inhibited || !started || fault != OPRT_OK) return FALSE;
     requested_on = on;
     return TRUE;
 }

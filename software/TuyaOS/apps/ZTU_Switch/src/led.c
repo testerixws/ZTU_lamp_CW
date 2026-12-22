@@ -43,3 +43,21 @@ OPERATE_RET led_set(BOOL_T on)
     known = TRUE;
     return OPRT_OK;
 }
+
+/* Start and end dark so all flashes are distinct even with a steady backlight. */
+BOOL_T led_mode_pattern(UINT32_T elapsed, BOOL_T *on)
+{
+    static const UINT16_T flashes[] = {120, 120, 120, 120, 500, 500};
+    UINT32_T start = 150;
+    UINT8_T i;
+    for (i = 0; i < sizeof(flashes) / sizeof(flashes[0]); ++i) {
+        UINT32_T end = start + flashes[i];
+        if (elapsed < end) {
+            *on = elapsed >= start;
+            return TRUE;
+        }
+        start = end + 150;
+    }
+    *on = FALSE;
+    return elapsed < start;
+}

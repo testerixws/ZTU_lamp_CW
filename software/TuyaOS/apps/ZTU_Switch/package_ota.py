@@ -1,6 +1,5 @@
-"""Check two local Debug builds and package only the newer UG for Zigbee2MQTT."""
+"""Check two local Debug builds and verify the published UG and index for Zigbee2MQTT."""
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
 import argparse
 import hashlib
 import json
@@ -42,14 +41,7 @@ def package(old, new):
         raise ValueError("Index or SHA-512 does not match UG")
     if (build.OUTPUT / url).read_bytes() != ug.read_bytes():
         raise ValueError("Published image differs from archive")
-    dest = ug.parent / f"ZTU_Switch_debug_Z2M_{new}.zip"
-    with ZipFile(dest, "w", ZIP_DEFLATED) as z:
-        z.write(index, index.name)
-        z.write(ug, url)
-    with ZipFile(dest) as z:
-        if z.testzip() or z.read(index.name) != index.read_bytes() or z.read(url) != ug.read_bytes():
-            raise ValueError("ZIP verification failed")
-    print(dest)
+    print(index, build.OUTPUT / url, sep="\n")
 
 
 if __name__ == "__main__":

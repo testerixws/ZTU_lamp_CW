@@ -208,6 +208,12 @@ def publish_latest_ota(ug, index):
         finally:
             staged.unlink(missing_ok=True)
 
+    # Keep only the current switch OTA pair, across Debug and Release.
+    generated = re.compile(r"ZTU_Switch(?:_debug)?_(?:UG_\d+\.\d+\.\d+\.bin|OTA_\d+\.\d+\.\d+\.json)")
+    for old in firmware.iterdir():
+        if old.name not in (ug.name, index.name) and generated.fullmatch(old.name) and old.is_file():
+            old.unlink()
+
 
 def run(args, cwd=BUILD, quiet=False, **kwargs):
     """Выполнить инструмент сборки с проверкой кода завершения.

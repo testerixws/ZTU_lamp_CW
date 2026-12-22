@@ -7,6 +7,8 @@
 OPERATE_RET relay_init(VOID_T);
 OPERATE_RET relay_start(VOID_T);
 OPERATE_RET relay_service(VOID_T);
+BOOL_T relay_set_detached(BOOL_T enabled, BOOL_T state);
+BOOL_T relay_transition_pending(VOID_T);
 BOOL_T relay_request(BOOL_T on);
 BOOL_T relay_toggle(VOID_T);
 BOOL_T relay_get_state(BOOL_T *on);
