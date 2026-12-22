@@ -1,0 +1,13 @@
+_build/
+__pycache__/
+backup/
+tools/
+SDK_z/
+build/
+bin/
+*.bin
+*.zigbee
+*.elf
+*.o
+*.lst
+*.map
