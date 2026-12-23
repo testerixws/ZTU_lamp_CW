@@ -5,6 +5,7 @@ extern af_simple_descriptor_t ts2_eps[];
 #define app_ep1_simpleDesc ts2_eps[0]
 void ts2_register(void);
 void ts2_sync_modes(void);
+void ts2_service(void);
 static void ts2_foundation(zclIncoming_t *msg) {
     (void)msg;
     ts2_sync_modes();
@@ -161,7 +162,7 @@ void user_app_init(void)
  */
 void app_task(void) {
 #ifdef TS2
-    ts2_sync_modes();
+    ts2_service();
 #else
 	buttonTask();
 	if(dev_gpios.led2) {

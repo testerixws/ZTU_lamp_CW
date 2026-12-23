@@ -1,5 +1,5 @@
 #pragma once
-/* State is volatile until the NV layout is validated on the second board. */
+/* Logical state, with persistence handled by ts2_settings.h. */
 typedef struct {
     unsigned char on, detached, relay;
 } ts2_channel_t;

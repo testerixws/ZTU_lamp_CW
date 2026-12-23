@@ -15,12 +15,13 @@ with tempfile.TemporaryDirectory() as work:
     src = Path(work)/"test.c"
     src.write_text("""
 #include "ts2_logic.h"
+#include "runtime.c"
 __declspec(dllexport) int command(ts2_channel_t *c, unsigned char ep, unsigned char cmd) {
     return ts2_command(c, ep, cmd);
 }
 __declspec(dllexport) void mode(ts2_channel_t *c, unsigned char d) {ts2_mode(c,d);}
 """, encoding="ascii")
-    subprocess.run([tool("clang"),"--target=x86_64-pc-windows-msvc","-I",root/"src",
+    subprocess.run([tool("clang"),"--target=x86_64-pc-windows-msvc","-I",root/"src","-I",root/"tests","-O2",
                     "-Wall","-Werror","-c",src,"-o","test.obj"], cwd=work,check=True)
     subprocess.run([tool("lld-link"),"/dll","/noentry","/nodefaultlib","/out:test.dll","test.obj"],
                    cwd=work,check=True)
@@ -49,6 +50,10 @@ __declspec(dllexport) void mode(ts2_channel_t *c, unsigned char d) {ts2_mode(c,d
             assert lib.command(c,ep,cmd) == -1 and bytes(c)==before
             cases += 1
         print(cases,"C logic cases passed")
+        result = lib.runtime_test()
+        if result:
+            raise AssertionError(f"Runtime scenario failed at tests/runtime.c line {result}")
+        print("Key, binding, timing and persistence scenarios passed")
     finally:
         import _ctypes
         _ctypes.FreeLibrary(lib._handle)
