@@ -1,5 +1,15 @@
 #include "app_main.h"
 #include "sensors.h"
+#ifdef TS2
+extern af_simple_descriptor_t ts2_eps[];
+#define app_ep1_simpleDesc ts2_eps[0]
+void ts2_register(void);
+void ts2_sync_modes(void);
+static void ts2_foundation(zclIncoming_t *msg) {
+    (void)msg;
+    ts2_sync_modes();
+}
+#endif
 #if USE_SENSOR_MY18B20
 #include "my18b20.h"
 #endif
@@ -94,6 +104,11 @@ void user_app_init(void)
 
     /* Initialize ZCL layer */
 	/* Register Incoming ZCL Foundation command/response messages */
+#ifdef TS2
+    zcl_init(ts2_foundation);
+    populate_date_code();
+    ts2_register();
+#else
     zcl_init(app_zclProcessIncomingMsg);
 
 	/* Register endPoint */
@@ -119,6 +134,7 @@ void user_app_init(void)
 	/* Register ZCL specific cluster information */
     zcl_register(APP_ENDPOINT1, APP_CB_CLUSTER_NUM1, (zcl_specClusterInfo_t *)g_appClusterList1);
 
+#endif
 #if ZCL_GP_SUPPORT
 	/* Initialize GP */
 	gp_init(APP_ENDPOINT1);
@@ -144,6 +160,9 @@ void user_app_init(void)
  * @return  None
  */
 void app_task(void) {
+#ifdef TS2
+    ts2_sync_modes();
+#else
 	buttonTask();
 	if(dev_gpios.led2) {
 		gpio_write(dev_gpios.led2,
@@ -154,6 +173,7 @@ void app_task(void) {
 #endif
 #if USE_SENSOR_MY18B20
 	task_my18b20();
+#endif
 #endif
 	if (BDB_STATE_GET() == BDB_STATE_IDLE)
 		app_report_handler();
@@ -192,13 +212,15 @@ void user_init(bool isRetention) {
 #endif
 	int32_t reportableChange_tmp;
 
-#if USE_NV_APP
+#if USE_NV_APP && !defined(TS2)
     if(!isRetention)
     	test_nv_version();
 #endif
 
     /* Initialize GPIO led, key, relay, switch, ... */
+#ifndef TS2
     dev_gpios_init();
+#endif
 
 #if PA_ENABLE
     rf_paInit(PA_TX, PA_RX);
@@ -231,6 +253,10 @@ void user_init(bool isRetention) {
     /* Set default reporting configuration */
     reportableChange_tmp = 1;
 #ifdef ZCL_ON_OFF
+#ifdef TS2
+    bdb_defaultReportingCfg(APP_ENDPOINT2, HA_PROFILE_ID, ZCL_CLUSTER_GEN_ON_OFF,
+        ZCL_ATTRID_ONOFF, 0, REPORT_TIME_MAX, (uint8_t *)&reportableChange_tmp);
+#endif
     /* OnOff */
     bdb_defaultReportingCfg(APP_ENDPOINT1, HA_PROFILE_ID,
 			ZCL_CLUSTER_GEN_ON_OFF, ZCL_ATTRID_ONOFF,

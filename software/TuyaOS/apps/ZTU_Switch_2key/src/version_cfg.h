@@ -136,6 +136,12 @@
 #define	IMAGE_TYPE							(0x0100 | BOARD)
 #define	FILE_VERSION					  	((APP_RELEASE << 24) | (APP_BUILD << 16) | (STACK_RELEASE << 8) | STACK_BUILD)
 
+#ifdef TS2
+#undef IMAGE_TYPE
+#undef APP_BUILD
+#define IMAGE_TYPE 0xD3A6
+#define APP_BUILD 0x00
+#endif
 /* Pre-compiled link configuration. */
 #define IS_BOOT_LOADER_IMAGE				0
 #define RESV_FOR_APP_RAM_CODE_SIZE			0

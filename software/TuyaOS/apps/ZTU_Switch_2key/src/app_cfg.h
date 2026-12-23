@@ -159,6 +159,14 @@ extern "C" {
 #define ZCL_BASIC_MODEL_ID     {8,'E','M',_MODEL_EM,'S','W',_MODEL_SW,'_','z'}
 #endif
 
+#ifdef TS2
+#undef ZCL_BASIC_MODEL_ID
+#undef ZCL_BASIC_MFG_NAME
+#define ZCL_BASIC_MODEL_ID {15,'Z','T','U','_','S','w','i','t','c','h','_','2','k','e','y'}
+#define ZCL_BASIC_MFG_NAME {8,'T','e','s','t','e','r','i','x'}
+#define ZCL_BASIC_SW_BUILD_ID {5,'0','.','1','.','0'}
+#endif
+
 /*** Configure GPIOS for my device ***/
 
 #ifdef MY_DEVICE

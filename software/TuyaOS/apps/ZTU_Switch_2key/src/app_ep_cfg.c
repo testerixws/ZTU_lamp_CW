@@ -1,4 +1,5 @@
 #include "app_main.h"
+/* TS2: additional descriptors at end of file. */
 #include "energy_save.h"
 #if USE_SENSOR_MY18B20
 #include "my18b20.h"
@@ -900,3 +901,7 @@ void populate_date_code(void) {
 	g_zcl_basicAttrs.dateCode[8] = __DATE__[5];
 }
 
+
+#ifdef TS2
+#include "ts2_endpoints.inc"
+#endif

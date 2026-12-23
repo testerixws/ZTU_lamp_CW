@@ -1,6 +1,15 @@
 
 #include "app_main.h"
 
+#ifdef TS2
+void light_blink_start(uint8_t n,uint16_t a,uint16_t b) {(void)n;(void)a;(void)b;}
+void light_blink_stop(void) {}
+void led_on(void) {}
+void led_off(void) {}
+void led_set_control(void) {}
+void light_on(void) {}
+void light_off(void) {}
+#else
 void led_on(void)
 {
 	gpio_write(dev_gpios.led1,
@@ -112,3 +121,5 @@ void light_blink_stop(void)
         led_set_control();
     }
 }
+
+#endif

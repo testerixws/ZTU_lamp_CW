@@ -17,8 +17,8 @@ SDK_SHA256 = "81f7c49e4402b7a11cf025830506af4246de5d964656798e7916afdb4ea397f6"
 REV = "2d130ef9ef685442215a929fd506dbb50a9f1ecf"
 
 
-def verify(folder):
-    data = (folder / "EM0SW2.bin").read_bytes()
+def verify(folder, name="EM0SW2"):
+    data = (folder / (name + ".bin")).read_bytes()
     ota, = folder.glob("*.zigbee")
     packet = ota.read_bytes()
     if not (28 < len(data) <= 0x32000 and data[8:12] == b"KNLT"
@@ -32,10 +32,12 @@ def verify(folder):
         raise ValueError("Invalid OTA header or payload")
     print(f"BIN {len(data)}, slot left {0x32000-len(data)}, SHA256 {hashlib.sha256(data).hexdigest()}")
     print(f"OTA {len(packet)}, manufacturer {mfr:#06x}, type {kind:#06x}, version {fw:#010x}")
-    print("EM0SW2 reference only. Do not flash TS0002.")
+    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01003001):
+        raise ValueError("Unexpected TS2 OTA identity")
+    print(name, "development only. Do not flash TS0002.")
 
 
-def main():
+def main(two_key=False):
     WORK.mkdir(exist_ok=True)
     if not SDK.exists():
         from urllib.request import urlopen
@@ -48,7 +50,7 @@ def main():
         SDK.write_bytes(data)
     if hashlib.sha256(SDK.read_bytes()).hexdigest() != SDK_SHA256:
         raise ValueError(f"Unexpected SDK archive checksum: {SDK}")
-    dest = Path(tempfile.mkdtemp(prefix="ref_", dir=WORK))
+    dest = Path(tempfile.mkdtemp(prefix="ts2_" if two_key else "ref_", dir=WORK))
     print(dest, flush=True)
     for folder in ("src", "make_z"):
         shutil.copytree(BASE/folder, dest/folder)
@@ -66,11 +68,25 @@ def main():
     gitbin = Path(shutil.which("git")).parents[1]/"usr/bin"
     env = dict(os.environ, PATH=os.pathsep.join(map(str,[tc, gitbin, Path(sys.executable).parent,
                                                          os.environ["PATH"]])), TMP=str(dest), TEMP=str(dest))
-    make = [shutil.which("make") or "make", "PROJECT_NAME=EM0SW2", "POJECT_DEF=-DBOARD=BOARD_EM0SW2",
+    name = "TS0002" if two_key else "EM0SW2"
+    flags = "-DBOARD=BOARD_EM0SW1 -DTS2=1" if two_key else "-DBOARD=BOARD_EM0SW2"
+    make = [shutil.which("make") or "make", "PROJECT_NAME="+name, "POJECT_DEF="+flags,
             "TC32_PATH="+tc.as_posix()+"/", "CC=tc32-elf-gcc"]
     for target in [["pre-build"], ["-j4", "main-build"]]:
         subprocess.run(make+target, cwd=dest, env=env, check=True)
-    verify(dest/"bin")
+    verify(dest/"bin", name)
+    if two_key:
+        symbols = subprocess.check_output([tc/"tc32-elf-nm.exe", dest/"build/TS0002.elf"],
+                                          env=env, text=True)
+        names = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+        missing = {"ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
+        legacy = {"dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
+                  "switchFirstStart", "test_nv_version"} & names
+        if missing or legacy:
+            raise ValueError(f"Unexpected TS2 linkage: missing={missing}, legacy={legacy}")
+        if b"ZTU_Switch_2key" not in (dest/"bin/TS0002.bin").read_bytes():
+            raise ValueError("Missing TS2 model identifier")
+        print("TS2 model and ELF checks passed")
 
 
 if __name__ == "__main__":
