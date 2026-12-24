@@ -1,4 +1,4 @@
-"""Build only the upstream single-relay EM0SW2 reference on Windows. No device I/O."""
+"""Build TS2 or the upstream EM0SW2 reference on Windows. No device I/O."""
 import binascii
 import hashlib
 import os
@@ -40,6 +40,26 @@ def verify(folder, name="EM0SW2"):
     if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01033001):
         raise ValueError("Unexpected TS2 OTA identity")
     print(name, "development only. Do not flash TS0002.")
+
+
+def export_images(folder, name):
+    out = BASE / "out"
+    files = [folder / (name + ".bin")]
+    if name == "TS0002":
+        out /= "development"
+        ota, = folder.glob("*.zigbee")
+        files.append(ota)
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        for src in files:
+            staged = Path(tmp) / src.name
+            shutil.copyfile(src, staged)
+            if staged.read_bytes() != src.read_bytes():
+                raise IOError(f"Copy mismatch: {src}")
+        for src in files:
+            target = out / src.name
+            (Path(tmp) / src.name).replace(target)
+            print("Exported", target)
 
 
 def main(two_key=False, bench=False):
@@ -93,6 +113,7 @@ def main(two_key=False, bench=False):
             if forbidden & names or "uart_gpio_set" not in names:
                 raise ValueError("Unexpected bench ELF: "+str(forbidden & names))
             print("Bench ELF checks passed")
+            export_images(dest/"bin", name)
             return
         missing = {"ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
         legacy = {"dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
@@ -102,6 +123,7 @@ def main(two_key=False, bench=False):
         if b"ZTU_Switch_2key" not in (dest/"bin/TS0002.bin").read_bytes():
             raise ValueError("Missing TS2 model identifier")
         print("TS2 model and ELF checks passed")
+        export_images(dest/"bin", name)
 
 
 if __name__ == "__main__":
