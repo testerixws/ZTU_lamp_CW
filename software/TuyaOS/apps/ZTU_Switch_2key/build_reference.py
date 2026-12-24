@@ -19,12 +19,17 @@ REV = "2d130ef9ef685442215a929fd506dbb50a9f1ecf"
 
 def verify(folder, name="EM0SW2"):
     data = (folder / (name + ".bin")).read_bytes()
-    ota, = folder.glob("*.zigbee")
-    packet = ota.read_bytes()
     if not (28 < len(data) <= 0x32000 and data[8:12] == b"KNLT"
             and int.from_bytes(data[24:28], "little") == len(data)
             and int.from_bytes(data[-4:], "little") == (binascii.crc32(data[:-4]) ^ 0xffffffff)):
         raise ValueError("Invalid Telink image or slot overflow")
+    if name == "TS2_BENCH":
+        if list(folder.glob("*.zigbee")):
+            raise ValueError("Unexpected OTA in bench build")
+        print("BENCH", len(data), hashlib.sha256(data).hexdigest())
+        return
+    ota, = folder.glob("*.zigbee")
+    packet = ota.read_bytes()
     magic, version, header, flags, mfr, kind, fw = struct.unpack_from("<I5HI", packet)
     if ((magic, version, header, flags) != (0x0beef11e, 256, 56, 0)
             or struct.unpack_from("<IHI", packet, 52) != (len(packet), 0, len(data))
@@ -32,12 +37,12 @@ def verify(folder, name="EM0SW2"):
         raise ValueError("Invalid OTA header or payload")
     print(f"BIN {len(data)}, slot left {0x32000-len(data)}, SHA256 {hashlib.sha256(data).hexdigest()}")
     print(f"OTA {len(packet)}, manufacturer {mfr:#06x}, type {kind:#06x}, version {fw:#010x}")
-    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01013001):
+    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01023001):
         raise ValueError("Unexpected TS2 OTA identity")
     print(name, "development only. Do not flash TS0002.")
 
 
-def main(two_key=False):
+def main(two_key=False, bench=False):
     WORK.mkdir(exist_ok=True)
     if not SDK.exists():
         from urllib.request import urlopen
@@ -50,7 +55,7 @@ def main(two_key=False):
         SDK.write_bytes(data)
     if hashlib.sha256(SDK.read_bytes()).hexdigest() != SDK_SHA256:
         raise ValueError(f"Unexpected SDK archive checksum: {SDK}")
-    dest = Path(tempfile.mkdtemp(prefix="ts2_" if two_key else "ref_", dir=WORK))
+    dest = Path(tempfile.mkdtemp(prefix="bench_" if bench else "ts2_" if two_key else "ref_", dir=WORK))
     print(dest, flush=True)
     for folder in ("src", "make_z"):
         shutil.copytree(BASE/folder, dest/folder)
@@ -70,15 +75,25 @@ def main(two_key=False):
                                                          os.environ["PATH"]])), TMP=str(dest), TEMP=str(dest))
     name = "TS0002" if two_key else "EM0SW2"
     flags = "-DBOARD=BOARD_EM0SW1 -DTS2=1" if two_key else "-DBOARD=BOARD_EM0SW2"
+    if bench:
+        name = "TS2_BENCH"
+        flags += " -DTS2_BENCH=1"
     make = [shutil.which("make") or "make", "PROJECT_NAME="+name, "POJECT_DEF="+flags,
             "TC32_PATH="+tc.as_posix()+"/", "CC=tc32-elf-gcc"]
-    for target in [["pre-build"], ["-j4", "main-build"]]:
+    for target in [["pre-build"], ["-j4", "bin/TS2_BENCH.bin" if bench else "main-build"]]:
         subprocess.run(make+target, cwd=dest, env=env, check=True)
     verify(dest/"bin", name)
     if two_key:
-        symbols = subprocess.check_output([tc/"tc32-elf-nm.exe", dest/"build/TS0002.elf"],
+        symbols = subprocess.check_output([tc/"tc32-elf-nm.exe", dest/"build"/(name+".elf")],
                                           env=env, text=True)
         names = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+        if bench:
+            forbidden = {"tuya_zigbee_ota","ts2_register","zb_init","nv_flashWriteNew",
+                         "dev_relay_init","dev_gpios_init","set_relay_status","ts2_service"}
+            if forbidden & names or "uart_gpio_set" not in names:
+                raise ValueError("Unexpected bench ELF: "+str(forbidden & names))
+            print("Bench ELF checks passed")
+            return
         missing = {"ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
         legacy = {"dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
                   "switchFirstStart", "test_nv_version"} & names

@@ -140,7 +140,7 @@
 #undef IMAGE_TYPE
 #undef APP_BUILD
 #define IMAGE_TYPE 0xD3A6
-#define APP_BUILD 0x01
+#define APP_BUILD 0x02
 #endif
 /* Pre-compiled link configuration. */
 #define IS_BOOT_LOADER_IMAGE				0

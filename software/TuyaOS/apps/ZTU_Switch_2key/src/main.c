@@ -7,6 +7,9 @@
 #include "app_main.h"
 #include "ext_ota.h"
 
+#ifdef TS2_BENCH
+#include "ts2_bench.inc"
+#else
 #define ID_BOOTABLE 0x544c4e4b
 
 #define OTA1_FADDR 				0x000000
@@ -165,3 +168,5 @@ int main(void) {
 
 
 
+
+#endif /* TS2_BENCH */

@@ -55,5 +55,7 @@ void ts2_register(void) {
     zcl_register(2, COUNT_TS2(second), (zcl_specClusterInfo_t*)second);
     for (u8 ep = 3; ep <= 4; ++ep)
         zcl_register(ep, COUNT_TS2(key), (zcl_specClusterInfo_t*)key);
+    ts2_io_init();
+    ts2_log("ZIGBEE\r\n");
     ts2_load();
 }

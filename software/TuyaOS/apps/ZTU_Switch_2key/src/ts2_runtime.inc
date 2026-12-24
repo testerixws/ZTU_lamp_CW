@@ -1,4 +1,4 @@
-/* Included in the TS2 endpoint implementation. No physical GPIO access. */
+/* TS2 runtime shared with simulated host tests. */
 #define TS2_MS CLOCK_16M_SYS_TIMER_CLK_1MS
 #include "ts2_keys.h"
 #include "ts2_settings.h"
@@ -66,15 +66,25 @@ static void ts2_dispatch(u8 ep,u8 cmd) {
         else zcl_onOff_offCmd(ep + 2, &dst, FALSE);
     }
 }
-/* Bring-up only. Bits 0 and 1 are active high, supplied by a debugger. */
-volatile u8 ts2_sim_keys;
+#ifdef TS2
+#include "ts2_io.h"
+#else
+static u8 ts2_sim_keys;
+#endif
 void ts2_service(void) {
     ts2_sync_modes();
     u32 now=clock_time();
+#ifdef TS2
+    u8 mask=ts2_read_keys();
+#else
     u8 mask=ts2_sim_keys;
+#endif
     for (unsigned i=0;i<2;++i) {
         u8 event=ts2_key_poll(&keys[i],now,(mask>>i)&1,channels[i].detached);
         if (!event) continue;
+#ifdef TS2
+        ts2_trace(i,event);
+#endif
         if (event==TS2_MODE) {
             requested_mode[i]=!channels[i].detached;
             ts2_sync_modes();
@@ -84,5 +94,9 @@ void ts2_service(void) {
         gesture[i]=event;
         app_forcedReport(i+1,ZCL_CLUSTER_GEN_ON_OFF,0xF103);
     }
+#ifdef TS2
+    ts2_lights(channels[0].on, channels[1].on, !channels[0].on && !channels[1].on);
+    ts2_flush();
+#endif
     ts2_save_due();
 }
