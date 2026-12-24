@@ -9,7 +9,12 @@ static BOOL_T sampled;
 static BOOL_T candidate_pressed;
 static BOOL_T stable_pressed;
 static BOOL_T ready;
-static BOOL_T held;
+static UINT8_T stage;
+
+UINT8_T button_hold_stage(VOID_T)
+{
+    return stage;
+}
 static BOOL_T detached;
 static UINT8_T clicks;
 static UINT32_T released_ms;
@@ -18,6 +23,7 @@ VOID_T button_set_detached(BOOL_T enabled)
 {
     if (enabled == detached) return;
     detached = enabled;
+    stage = 0;
     clicks = 0;
     ready = FALSE; /* Ignore a key held across a mode change. */
 }
@@ -36,9 +42,11 @@ BUTTON_EVENT_E button_poll(UINT32_T now_ms)
 {
     TUYA_GPIO_LEVEL_E level;
     BOOL_T pressed;
+    UINT32_T gap;
 
     if (tkl_gpio_read(SWITCH_BUTTON_PIN, &level) != OPRT_OK) {
         clicks = 0;
+        stage = 0;
         sampled = FALSE;
         ready = FALSE;
         return BUTTON_NONE;
@@ -50,9 +58,13 @@ BUTTON_EVENT_E button_poll(UINT32_T now_ms)
         edge_ms = now_ms;
     }
     /* A press which began within the gap keeps the sequence alive during debounce. */
+    gap = !detached && clicks == 1 ? SWITCH_NORMAL_GAP_MS : SWITCH_CLICK_GAP_MS;
     if (clicks && !stable_pressed &&
-        (pressed ? edge_ms : now_ms) - released_ms >= SWITCH_CLICK_GAP_MS) {
-        BUTTON_EVENT_E event = clicks == 1 ? BUTTON_SHORT : BUTTON_DOUBLE;
+        (pressed ? edge_ms : now_ms) - released_ms >= gap) {
+        BUTTON_EVENT_E event = BUTTON_NONE;
+        if (clicks == 1) event = BUTTON_SHORT;
+        if (detached && clicks == 2) event = BUTTON_DOUBLE;
+        if (detached && clicks == 3) event = BUTTON_TRIPLE;
         clicks = 0;
         return event;
     }
@@ -66,33 +78,31 @@ BUTTON_EVENT_E button_poll(UINT32_T now_ms)
         }
         return BUTTON_NONE;
     }
-    if (stable_pressed != pressed) {
-        stable_pressed = pressed;
-        if (!pressed) {
-            UINT32_T duration_ms = edge_ms - pressed_ms;
-            if (held) return BUTTON_NONE;
-            if (detached) {
-                if (duration_ms < SWITCH_LONG_MIN_MS) {
-                    released_ms = edge_ms;
-                    if (++clicks < 3) return BUTTON_NONE;
-                    clicks = 0;
-                    return BUTTON_TRIPLE;
-                }
-                clicks = 0;
-                if (duration_ms >= SWITCH_LONG_MIN_MS && duration_ms <= SWITCH_LONG_MAX_MS)
-                    return BUTTON_LONG;
-            }
-            if (duration_ms >= SWITCH_BUTTON_HOLD_MS) return BUTTON_HOLD;
-            if (duration_ms >= SWITCH_MODE_HOLD_MS) return BUTTON_MODE;
-            return duration_ms < SWITCH_BUTTON_SHORT_MAX_MS ? BUTTON_SHORT : BUTTON_NONE;
-        }
+    if (stable_pressed) {
+        UINT32_T duration = (pressed ? now_ms : edge_ms) - pressed_ms;
+        if (duration >= SWITCH_BUTTON_HOLD_MS) stage = 10;
+        else if (stage == 0 && duration >= SWITCH_MODE_HOLD_MS) stage = 5;
+    }
+    if (stable_pressed == pressed) return BUTTON_NONE;
+    stable_pressed = pressed;
+    if (pressed) {
         pressed_ms = edge_ms;
-        held = FALSE;
+        stage = 0;
+        return BUTTON_NONE;
     }
-    if (pressed && !held && now_ms - pressed_ms >= SWITCH_BUTTON_HOLD_MS) {
+
+    /* A threshold only arms the command. Commit it once on release. */
+    if (stage) {
         clicks = 0;
-        held = TRUE;
-        return BUTTON_HOLD;
+        return stage == 10 ? BUTTON_HOLD : BUTTON_MODE;
     }
-    return BUTTON_NONE;
+    UINT32_T duration = edge_ms - pressed_ms;
+    if (duration < (detached ? SWITCH_LONG_MIN_MS : SWITCH_BUTTON_SHORT_MAX_MS)) {
+        released_ms = edge_ms;
+        /* Wait for silence even after the third click. Saturate on overflow. */
+        if (clicks < 4) ++clicks;
+        return BUTTON_NONE;
+    }
+    clicks = 0;
+    return detached && duration <= SWITCH_LONG_MAX_MS ? BUTTON_LONG : BUTTON_NONE;
 }

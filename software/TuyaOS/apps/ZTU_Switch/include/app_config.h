@@ -3,7 +3,7 @@
 
 #include "tuya_cloud_types.h"
 
-#define SWITCH_RELEASE_VERSION "0.2.6"
+#define SWITCH_RELEASE_VERSION "0.2.7"
 
 /* Tuya GPIO numbering for TLSR8258, as defined in tkl_platform_types.h. */
 #define SWITCH_RELAY_SET_PIN TUYA_GPIO_NUM_19    /* PC3 */
@@ -23,6 +23,7 @@
 #define SWITCH_CLIENT_EP 2
 #define SWITCH_ATTR_MODE 0xF102
 #define SWITCH_ATTR_ACTION 0xF103
+#define SWITCH_NORMAL_GAP_MS 180
 #define SWITCH_CLICK_GAP_MS 350
 #define SWITCH_LONG_MIN_MS 600
 #define SWITCH_LONG_MAX_MS 3000
