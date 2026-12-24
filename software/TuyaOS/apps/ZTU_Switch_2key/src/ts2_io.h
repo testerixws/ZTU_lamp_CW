@@ -19,8 +19,8 @@ static void ts2_io_init(void) {
     gpio_input_init(TS2_RELAY_Q6, PM_PIN_PULLDOWN_100K);
     gpio_input_init(TS2_KEY_SW2, PM_PIN_PULLUP_10K);
     gpio_input_init(TS2_KEY_SW3, PM_PIN_PULLUP_10K);
-    gpio_output_init(TS2_LED_D7, 0);
-    gpio_output_init(TS2_LED_A0, 0);
+    gpio_output_init(TS2_LED_D7, 1);
+    gpio_output_init(TS2_LED_A0, 1);
     gpio_output_init(TS2_LIGHT_Q1, 0);
     uart_gpio_set(UART_TX_PC2, UART_RX_PC3);
     uart_reset();
@@ -28,14 +28,14 @@ static void ts2_io_init(void) {
     uart_dma_enable(0,0);
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
-    ts2_log("TS2 0.1.2 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.1.3 RELAYS DISABLED\r\n");
 }
 static u8 ts2_read_keys(void) {
     return (!gpio_read(TS2_KEY_SW2)) | ((!gpio_read(TS2_KEY_SW3))<<1);
 }
 static void ts2_lights(u8 a,u8 b,u8 q1) {
-    gpio_write(TS2_LED_D7,a);
-    gpio_write(TS2_LED_A0,b);
+    gpio_write(TS2_LED_D7,!a);
+    gpio_write(TS2_LED_A0,!b);
     gpio_write(TS2_LIGHT_Q1,q1);
 }
 static void ts2_trace(u8 channel,u8 event) {

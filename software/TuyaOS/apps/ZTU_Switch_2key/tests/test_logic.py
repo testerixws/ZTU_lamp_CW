@@ -12,16 +12,18 @@ def tool(name):
     return bin_dir / (name+".exe") if bin_dir else shutil.which(name)
 
 with tempfile.TemporaryDirectory() as work:
+    (Path(work)/"uart.h").touch()
     src = Path(work)/"test.c"
     src.write_text("""
 #include "ts2_logic.h"
 #include "runtime.c"
+#include "led_io.c"
 __declspec(dllexport) int command(ts2_channel_t *c, unsigned char ep, unsigned char cmd) {
     return ts2_command(c, ep, cmd);
 }
 __declspec(dllexport) void mode(ts2_channel_t *c, unsigned char d) {ts2_mode(c,d);}
 """, encoding="ascii")
-    subprocess.run([tool("clang"),"--target=x86_64-pc-windows-msvc","-I",root/"src","-I",root/"tests","-O2",
+    subprocess.run([tool("clang"),"--target=x86_64-pc-windows-msvc","-I",work,"-I",root/"src","-I",root/"tests","-O2",
                     "-Wall","-Werror","-c",src,"-o","test.obj"], cwd=work,check=True)
     subprocess.run([tool("lld-link"),"/dll","/noentry","/nodefaultlib","/out:test.dll","test.obj"],
                    cwd=work,check=True)
@@ -30,6 +32,10 @@ __declspec(dllexport) void mode(ts2_channel_t *c, unsigned char d) {ts2_mode(c,d
     lib.mode.argtypes = [ct.c_void_p,ct.c_ubyte]
     lib.mode.restype = None
     try:
+        result = lib.io_test()
+        if result:
+            raise AssertionError(f"IO test failed at tests/led_io.c line {result}")
+        print("LED, key and relay isolation checks passed")
         cases = 0
         for ep,on,mode,cmd in itertools.product((1,2),range(2),range(2),range(3)):
             c = (ct.c_ubyte*6)(1,1,1,1,1,1)

@@ -10,6 +10,7 @@ int main(void) {
     gpio_init(TRUE);
     ts2_io_init();
     ts2_log("BENCH PB1->PD7 PB5->PA0\r\n");
+    ts2_log("RED PD7 LOW\r\n");
     u32 start=clock_time();
     u8 phase=0, previous=0;
     for (;;) {
@@ -17,6 +18,9 @@ int main(void) {
         if (phase<3 && now-start>=500u*TS2_MS) {
             start=now;
             ++phase;
+            if (phase==1) ts2_log("RED PA0 LOW\r\n");
+            if (phase==2) ts2_log("BLUE PB6 HIGH\r\n");
+            if (phase==3) ts2_log("KEY TEST\r\n");
         }
         u8 mask=ts2_read_keys();
         for (u8 i=0;i<2;++i) {

@@ -37,7 +37,7 @@ def verify(folder, name="EM0SW2"):
         raise ValueError("Invalid OTA header or payload")
     print(f"BIN {len(data)}, slot left {0x32000-len(data)}, SHA256 {hashlib.sha256(data).hexdigest()}")
     print(f"OTA {len(packet)}, manufacturer {mfr:#06x}, type {kind:#06x}, version {fw:#010x}")
-    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01023001):
+    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01033001):
         raise ValueError("Unexpected TS2 OTA identity")
     print(name, "development only. Do not flash TS0002.")
 

@@ -5,9 +5,9 @@
  */
 #define TS2_KEY_SW2       GPIO_PB1  /* U1.6, active low */
 #define TS2_KEY_SW3       GPIO_PB5  /* U1.15, active low */
-#define TS2_LIGHT_Q1      GPIO_PB6  /* U1.16 -> 10k -> Q1 base */
-#define TS2_LED_D7        GPIO_PD7  /* U1.2, active high */
-#define TS2_LED_A0        GPIO_PA0  /* U1.3, active high */
+#define TS2_LIGHT_Q1      GPIO_PB6  /* U1.16 -> 10k -> Q1 base, blue, active high */
+#define TS2_LED_D7        GPIO_PD7  /* U1.2, red, active low */
+#define TS2_LED_A0        GPIO_PA0  /* U1.3, red, active low */
 #define TS2_RELAY_Q2      GPIO_PC4  /* U1.24 -> Q2 -> H2.1 */
 #define TS2_RELAY_Q6      GPIO_PC0  /* U1.20 -> Q6 -> H2.5 */
 #define TS2_UART_TX       GPIO_PC2  /* U1.22 */
