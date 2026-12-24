@@ -26,7 +26,7 @@ def verify(folder, name="EM0SW2"):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        if b"TS2 0.1.4 RELAYS DISABLED" not in data or b"CHANNEL TEST" not in data:
+        if b"TS2 0.1.5 RELAYS DISABLED" not in data or b"CHANNEL TEST" not in data:
             raise ValueError("Unexpected bench firmware version or test mode")
         print("BENCH", len(data), hashlib.sha256(data).hexdigest())
         return
@@ -44,24 +44,18 @@ def verify(folder, name="EM0SW2"):
     print(name, "development only. Do not flash TS0002.")
 
 
-def export_images(folder, name):
+def export_bench(folder):
     out = BASE / "out"
-    files = [folder / (name + ".bin")]
-    if name == "TS0002":
-        out /= "development"
-        ota, = folder.glob("*.zigbee")
-        files.append(ota)
-    out.mkdir(parents=True, exist_ok=True)
+    out.mkdir(exist_ok=True)
+    src = folder / "TS2_BENCH.bin"
+    target = out / src.name
     with tempfile.TemporaryDirectory(dir=out) as tmp:
-        for src in files:
-            staged = Path(tmp) / src.name
-            shutil.copyfile(src, staged)
-            if staged.read_bytes() != src.read_bytes():
-                raise IOError(f"Copy mismatch: {src}")
-        for src in files:
-            target = out / src.name
-            (Path(tmp) / src.name).replace(target)
-            print("Exported", target)
+        staged = Path(tmp) / src.name
+        shutil.copyfile(src, staged)
+        if staged.read_bytes() != src.read_bytes():
+            raise IOError(f"Copy mismatch: {src}")
+        staged.replace(target)
+    print("Exported", target)
 
 
 def main(two_key=False, bench=False):
@@ -115,7 +109,7 @@ def main(two_key=False, bench=False):
             if forbidden & names or "uart_gpio_set" not in names:
                 raise ValueError("Unexpected bench ELF: "+str(forbidden & names))
             print("Bench ELF checks passed")
-            export_images(dest/"bin", name)
+            export_bench(dest/"bin")
             return
         missing = {"ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
         legacy = {"dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
@@ -125,7 +119,7 @@ def main(two_key=False, bench=False):
         if b"ZTU_Switch_2key" not in (dest/"bin/TS0002.bin").read_bytes():
             raise ValueError("Missing TS2 model identifier")
         print("TS2 model and ELF checks passed")
-        export_images(dest/"bin", name)
+        # During driver bring-up, network builds stay in the private work directory.
 
 
 if __name__ == "__main__":

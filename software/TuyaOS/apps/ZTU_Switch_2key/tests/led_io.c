@@ -42,17 +42,29 @@ __declspec(dllexport) int io_test(void) {
     CHECK(levels[GPIO_PB6] && levels[GPIO_PD7] && levels[GPIO_PA0]);
     sample_keys(100,3);
     sample_keys(200,0);
+    CHECK(levels[GPIO_PB6] && levels[GPIO_PD7] && levels[GPIO_PA0]);
+    sample_keys(550,0);
     CHECK(!levels[GPIO_PB6] && !levels[GPIO_PD7] && !levels[GPIO_PA0]);
-    sample_keys(300,1);
-    sample_keys(400,0);
+    sample_keys(600,1);
+    sample_keys(700,0);
+    sample_keys(1050,0);
     CHECK(levels[GPIO_PD7] && !levels[GPIO_PA0] && !levels[GPIO_PB6]);
-    sample_keys(500,1);
+    /* A normal burst never changes either LED, even between clicks. */
+    for (unsigned ms=1100;ms<1900;ms+=200) {
+        sample_keys(ms,3);
+        sample_keys(ms+100,0);
+        CHECK(levels[GPIO_PD7] && !levels[GPIO_PA0] && !levels[GPIO_PB6]);
+    }
+    sample_keys(2200,0);
+    CHECK(!bench_ch[0].on && bench_ch[1].on);
+    sample_keys(2500,1);
     sample_keys(6500,0);
     CHECK(bench_ch[0].detached && bench_ch[0].relay && !bench_ch[0].on);
     CHECK(!bench_ch[1].detached && bench_ch[1].on);
     sample_keys(6700,2);
     CHECK(!levels[GPIO_PD7]);
     sample_keys(6800,0);
+    sample_keys(7150,0);
     CHECK(levels[GPIO_PA0] && levels[GPIO_PB6] && confirming[0]);
     unsigned pulses=0, lit=0, count=0;
     for (unsigned ms=0;ms<=2530;ms++) {

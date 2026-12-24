@@ -51,9 +51,17 @@ __declspec(dllexport) int runtime_test(void) {
     CHECK(!channels[0].detached && !events[0]);
     step(2,1);step(10,0);step(25,0);
     CHECK(!events[0]);
-    tap(3);
+    tap(1);tap(1);step(350,0);
+    CHECK(!events[0] && !channels[0].on);
+    tap(2);tap(2);tap(2);step(350,0);
+    CHECK(!events[1] && !channels[1].on);
+    tap(3);step(324,0);
+    CHECK(!events[0] && !events[1]);
+    step(1,0);
     CHECK(events[0]==1 && events[1]==1 && channels[0].on && channels[1].on && !sends);
-    edge(1);step(5050,1);edge(0);
+    edge(1);step(3954,1);edge(0); /* 3999 ms */
+    CHECK(!channels[0].detached);
+    edge(1);step(3955,1);edge(0); /* 4000 ms */
     CHECK(channels[0].detached && !channels[1].detached);
     tap(1);step(320,0);
     CHECK(sends==0);

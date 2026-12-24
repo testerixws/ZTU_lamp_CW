@@ -17,7 +17,7 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
         k->edge = now;
     }
     if (k->clicks && !k->stable && (pressed ? k->edge : now) - k->up >= 350u*TS2_MS) {
-        unsigned char action = k->clicks == 1 ? TS2_SINGLE : TS2_DOUBLE;
+        unsigned char action = k->clicks == 1 ? TS2_SINGLE : (detached ? TS2_DOUBLE : TS2_NONE);
         k->clicks = 0;
         return action;
     }
@@ -40,6 +40,12 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
         return TS2_NONE;
     }
     unsigned duration = k->edge - k->down;
+    /* Normal: defer the first click and suppress the whole burst, including its tail. */
+    if (!k->blocked && !detached && duration < 1500u*TS2_MS) {
+        k->up = k->edge;
+        k->clicks = k->clicks ? 2 : 1;
+        return TS2_NONE;
+    }
     if (!k->blocked && detached && duration < 600u*TS2_MS) {
         k->up = k->edge;
         if (++k->clicks < 3) return TS2_NONE;
@@ -48,7 +54,7 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
     }
     k->clicks = 0;
     if (k->blocked || duration >= 10000u*TS2_MS) return TS2_NONE;
-    if (duration >= 5000u*TS2_MS) return TS2_MODE;
+    if (duration >= 4000u*TS2_MS) return TS2_MODE;
     if (detached) return duration <= 3000u*TS2_MS ? TS2_LONG : TS2_NONE;
-    return duration < 1500u*TS2_MS ? TS2_SINGLE : TS2_NONE;
+    return TS2_NONE;
 }
