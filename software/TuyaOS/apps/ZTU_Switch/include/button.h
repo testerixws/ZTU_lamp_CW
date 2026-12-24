@@ -15,6 +15,7 @@ typedef enum {
 
 VOID_T button_set_detached(BOOL_T enabled);
 OPERATE_RET button_init(VOID_T);
+UINT8_T button_hold_stage(VOID_T);
 BUTTON_EVENT_E button_poll(UINT32_T now_ms);
 
 #endif

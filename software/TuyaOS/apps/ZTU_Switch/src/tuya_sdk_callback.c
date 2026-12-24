@@ -54,7 +54,7 @@ OPERATE_RET tuya_init_third(VOID_T)
     return OPRT_OK;
 }
 
-static BOOL_T last_mode, confirming;
+static BOOL_T last_mode, confirming, reset_pattern, local_mode_change;
 static UINT32_T confirmation_start, last_mode_report;
 
 OPERATE_RET tuya_init_last(VOID_T)
@@ -89,9 +89,17 @@ OPERATE_RET tuya_main_loop(VOID_T)
     if (running) {
         BUTTON_EVENT_E event;
         button_set_detached(switch_detached());
+        UINT8_T before = button_hold_stage();
         event = button_poll(now_ms);
+        UINT8_T stage = button_hold_stage();
+        if (stage && stage != before) {
+            confirmation_start = now_ms;
+            reset_pattern = stage == 10;
+            confirming = TRUE;
+            SWITCH_LOG("KEY hold=%u s\r\n", (unsigned)stage);
+        }
         if (event == BUTTON_HOLD) commissioning_request_reset();
-        else if (event == BUTTON_MODE) switch_set_mode(!switch_detached());
+        else if (event == BUTTON_MODE) local_mode_change = switch_set_mode(!switch_detached());
         else if (event != BUTTON_NONE) {
             if (event == BUTTON_SHORT) switch_click();
             button_send_event(event, switch_detached());
@@ -115,11 +123,13 @@ OPERATE_RET tuya_main_loop(VOID_T)
         }
         if (!relay_transition_pending()) {
             BOOL_T changed = last_mode != switch_detached();
-            if (changed) {
-                last_mode = switch_detached();
+            if (changed && !local_mode_change) {
                 confirmation_start = now_ms;
+                reset_pattern = FALSE;
                 confirming = TRUE;
             }
+            last_mode = switch_detached();
+            local_mode_change = FALSE;
             /* Re-publish after coordinator downtime even without a local rejoin. */
             if (changed || now_ms - last_mode_report >= 300000UL) {
                 last_mode_report = now_ms;
@@ -128,7 +138,7 @@ OPERATE_RET tuya_main_loop(VOID_T)
         }
         if (confirming) {
             BOOL_T on;
-            confirming = led_mode_pattern(now_ms - confirmation_start, &on);
+            confirming = led_mode_pattern(now_ms - confirmation_start, reset_pattern, &on);
             if (confirming) return led_set(on);
         }
         joining = commissioning_is_joining();
