@@ -28,11 +28,7 @@ static void ts2_io_init(void) {
     uart_dma_enable(0,0);
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
-#ifdef TS2_BENCH
-    ts2_log("TS2 0.1.7 RELAYS DISABLED\r\n");
-#else
-    ts2_log("TS2 0.1.8 RELAYS DISABLED\r\n");
-#endif
+    ts2_log("TS2 0.1.9 RELAYS DISABLED\r\n");
 }
 static u8 ts2_read_keys(void) {
     return (!gpio_read(TS2_KEY_SW2)) | ((!gpio_read(TS2_KEY_SW3))<<1);
@@ -43,7 +39,7 @@ static void ts2_lights(u8 a,u8 b,u8 q1) {
     gpio_write(TS2_LIGHT_Q1,q1);
 }
 static void ts2_trace(u8 channel,u8 event) {
-    static const char *const labels[]={"","double","triple","long","single","mode"};
+    static const char *const labels[]={"","double","triple","long","single","mode","reset simulated"};
     ts2_log(channel ? "SW3 PB5 " : "SW2 PB1 ");
     ts2_log(labels[event]);
     ts2_log("\r\n");

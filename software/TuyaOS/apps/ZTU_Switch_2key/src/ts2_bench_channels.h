@@ -27,9 +27,9 @@ static void bench_step(u32 now) {
         u8 event=ts2_key_poll(key,now,(mask>>i)&1,c->detached);
         if (key->hold && key->hold!=before) {
             confirming[i]=key->hold;
-            started[i]=now;
+            started[i]=ts2_signal_start(key->down,key->hold);
             ts2_log(i ? "CH2 " : "CH1 ");
-            ts2_log(key->hold==5 ? "HOLD 5s MODE READY\r\n" : "HOLD 10s INDICATION ONLY\r\n");
+            ts2_log(key->hold==5 ? "HOLD 5s MODE READY\r\n" : "HOLD 10s RESET SIMULATION\r\n");
         }
         if (!event) continue;
         ts2_trace(i,event);

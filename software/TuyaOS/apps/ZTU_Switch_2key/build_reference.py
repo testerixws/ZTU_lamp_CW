@@ -26,7 +26,7 @@ def verify(folder, name="EM0SW2"):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        if b"TS2 0.1.7 RELAYS DISABLED" not in data or b"CHANNEL TEST" not in data:
+        if b"TS2 0.1.9 RELAYS DISABLED" not in data or b"CHANNEL TEST" not in data:
             raise ValueError("Unexpected bench firmware version or test mode")
         print("BENCH", len(data), hashlib.sha256(data).hexdigest())
         return

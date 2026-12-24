@@ -89,14 +89,13 @@ void ts2_service(void) {
 #endif
     for (unsigned i=0;i<2;++i) {
         u8 before=keys[i].hold;
-        u8 was_down=keys[i].stable;
         u8 event=ts2_key_poll(&keys[i],now,(mask>>i)&1,channels[i].detached);
         if (keys[i].hold && keys[i].hold!=before) {
             feedback[i]=keys[i].hold;
-            feedback_start[i]=now;
+            feedback_start[i]=ts2_signal_start(keys[i].down,keys[i].hold);
         }
         /* Release a 10 s hold once. Never send this as a gesture or mode change. */
-        if (was_down && !keys[i].stable && keys[i].hold==10) reset_pending=1;
+        if (event==TS2_RESET) { reset_pending=1; continue; }
         if (!event) continue;
 #ifdef TS2
         ts2_trace(i,event);

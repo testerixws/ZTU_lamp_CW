@@ -3,7 +3,8 @@
 #ifndef TS2_MS
 #define TS2_MS 1u
 #endif
-enum { TS2_NONE, TS2_DOUBLE, TS2_TRIPLE, TS2_LONG, TS2_SINGLE, TS2_MODE };
+#include "ts2_feedback.h"
+enum { TS2_NONE, TS2_DOUBLE, TS2_TRIPLE, TS2_LONG, TS2_SINGLE, TS2_MODE, TS2_RESET };
 typedef struct {
     unsigned edge, down, up;
     unsigned char sampled, raw, ready, stable, clicks, blocked, hold;
@@ -41,6 +42,9 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
             k->clicks = 0;
         } else if (held >= 5000u*TS2_MS) k->hold = 5;
     }
+    /* Block rearming even on timer rollover during an extended hold. */
+    if (k->stable && k->hold==10 && !ts2_window_open(k->down,10,pressed ? now : k->edge))
+        k->hold=0;
     if (pressed == k->stable) return TS2_NONE;
     k->stable = pressed;
     if (pressed) {
@@ -63,8 +67,9 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
         return TS2_NONE;
     }
     k->clicks = 0;
-    if (k->blocked || duration >= 10000u*TS2_MS) return TS2_NONE;
-    if (k->hold == 5) return TS2_MODE;
+    if (k->hold==10) return TS2_RESET;
+    if (k->blocked) return TS2_NONE;
+    if (k->hold==5) return ts2_window_open(k->down,5,k->edge) ? TS2_MODE : TS2_NONE;
     if (detached) return duration <= 3000u*TS2_MS ? TS2_LONG : TS2_NONE;
     return TS2_NONE;
 }
