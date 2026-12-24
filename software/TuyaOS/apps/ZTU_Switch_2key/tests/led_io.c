@@ -18,6 +18,13 @@ static void gpio_output_init(unsigned pin, unsigned value) {
 static u8 tx[4];
 #define reg_uart_data_buf(i) tx[i]
 #include "ts2_io.h"
+#include "ts2_bench_channels.h"
+static void sample_keys(u32 ms,u8 mask) {
+    levels[GPIO_PB1]=!(mask&1);
+    levels[GPIO_PB5]=!(mask&2);
+    bench_step(ms*TS2_MS);
+    bench_step((ms+25)*TS2_MS);
+}
 __declspec(dllexport) int io_test(void) {
     ts2_io_init();
     CHECK(output_mask==7 && levels[GPIO_PD7] && levels[GPIO_PA0] && !levels[GPIO_PB6]);
@@ -31,5 +38,45 @@ __declspec(dllexport) int io_test(void) {
     }
     ts2_trace(0,TS2_MODE);
     ts2_flush();
+    sample_keys(0,0);
+    CHECK(levels[GPIO_PB6] && levels[GPIO_PD7] && levels[GPIO_PA0]);
+    sample_keys(100,3);
+    sample_keys(200,0);
+    CHECK(!levels[GPIO_PB6] && !levels[GPIO_PD7] && !levels[GPIO_PA0]);
+    sample_keys(300,1);
+    sample_keys(400,0);
+    CHECK(levels[GPIO_PD7] && !levels[GPIO_PA0] && !levels[GPIO_PB6]);
+    sample_keys(500,1);
+    sample_keys(6500,0);
+    CHECK(bench_ch[0].detached && bench_ch[0].relay && !bench_ch[0].on);
+    CHECK(!bench_ch[1].detached && bench_ch[1].on);
+    sample_keys(6700,2);
+    CHECK(!levels[GPIO_PD7]);
+    sample_keys(6800,0);
+    CHECK(levels[GPIO_PA0] && levels[GPIO_PB6] && confirming[0]);
+    unsigned pulses=0, lit=0, count=0;
+    for (unsigned ms=0;ms<=2530;ms++) {
+        unsigned red=bench_red(0,started[0]+ms*TS2_MS);
+        pulses+=red && !lit;
+        count+=red;
+        lit=red;
+    }
+    CHECK(pulses==6 && count==1480 && !confirming[0]);
+    sample_keys(9100,1);
+    sample_keys(9200,0);
+    sample_keys(9300,1);
+    sample_keys(9400,0);
+    sample_keys(9800,0);
+    CHECK(!bench_ch[0].on && bench_ch[0].relay);
+    sample_keys(9900,1);
+    sample_keys(10000,0);
+    CHECK(!bench_ch[0].on);
+    sample_keys(10400,0);
+    CHECK(bench_ch[0].on && !bench_ch[1].on);
+    sample_keys(10500,3);
+    sample_keys(16500,0);
+    CHECK(!bench_ch[0].detached && bench_ch[1].detached);
+    CHECK(bench_ch[0].on && !bench_ch[1].on && confirming[0] && confirming[1]);
+    CHECK(output_mask==7 && !levels[GPIO_PC4] && !levels[GPIO_PC0]);
     return 0;
 }
