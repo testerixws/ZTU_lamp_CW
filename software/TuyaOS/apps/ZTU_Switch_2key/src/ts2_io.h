@@ -28,7 +28,11 @@ static void ts2_io_init(void) {
     uart_dma_enable(0,0);
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
+#ifdef TS2_BENCH
+    ts2_log("TS2 0.1.10 RELAYS DISABLED\r\n");
+#else
     ts2_log("TS2 0.1.9 RELAYS DISABLED\r\n");
+#endif
 }
 static u8 ts2_read_keys(void) {
     return (!gpio_read(TS2_KEY_SW2)) | ((!gpio_read(TS2_KEY_SW3))<<1);

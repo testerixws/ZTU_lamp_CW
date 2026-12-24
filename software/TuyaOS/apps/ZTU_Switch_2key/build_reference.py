@@ -26,7 +26,8 @@ def verify(folder, name="EM0SW2"):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        if b"TS2 0.1.9 RELAYS DISABLED" not in data or b"CHANNEL TEST" not in data:
+        if not all(s in data for s in (b"TS2 0.1.10 RELAYS DISABLED", b"CHANNEL TEST",
+                                       b"SDK MAC 76000=", b"SDK CFG 77000=", b"HIGH_SEEN=")):
             raise ValueError("Unexpected bench firmware version or test mode")
         print("BENCH", len(data), hashlib.sha256(data).hexdigest())
         return
@@ -106,8 +107,9 @@ def main(two_key=False, bench=False):
         if bench:
             forbidden = {"tuya_zigbee_ota","ts2_register","zb_init","nv_flashWriteNew",
                          "dev_relay_init","dev_gpios_init","set_relay_status","ts2_service"}
-            if forbidden & names or "uart_gpio_set" not in names:
-                raise ValueError("Unexpected bench ELF: "+str(forbidden & names))
+            required = {"uart_gpio_set", "flash_read_mid", "flash_read_page"}
+            if forbidden & names or not required <= names:
+                raise ValueError("Unexpected bench ELF: "+str((forbidden & names) | (required - names)))
             print("Bench ELF checks passed")
             export_bench(dest/"bin")
             return
