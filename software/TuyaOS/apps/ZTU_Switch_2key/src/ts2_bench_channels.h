@@ -13,14 +13,15 @@ static void bench_report(u8 i) {
     ts2_log(c->relay ? "sim_relay=1\r\n" : "sim_relay=0\r\n");
 }
 
-/* Same confirmation packet as ZTU_Switch. Independent timers, no delays. */
+/* Show the threshold while held. Release does not restart the pattern. */
 static u8 bench_red(u8 i,u32 now) {
     if (confirming[i]) {
         u32 elapsed=now-started[i];
-        for (u8 n=0;n<6;++n) {
+        u8 count=confirming[i]==5 ? 5 : 6;
+        for (u8 n=0;n<count;++n) {
             if (elapsed<150u*TS2_MS) return 0;
             elapsed-=150u*TS2_MS;
-            u32 width=(n<4 ? 120u : 500u)*TS2_MS;
+            u32 width=(count==5 && n>=3 ? 500u : 120u)*TS2_MS;
             if (elapsed<width) return 1;
             elapsed-=width;
         }
@@ -34,13 +35,19 @@ static void bench_step(u32 now) {
     u8 mask=ts2_read_keys();
     for (u8 i=0;i<2;++i) {
         ts2_channel_t *c=&bench_ch[i];
-        u8 event=ts2_key_poll(&bench_keys[i],now,(mask>>i)&1,c->detached);
+        ts2_key_t *key=&bench_keys[i];
+        u8 before=key->hold;
+        u8 event=ts2_key_poll(key,now,(mask>>i)&1,c->detached);
+        if (key->hold && key->hold!=before) {
+            confirming[i]=key->hold;
+            started[i]=now;
+            ts2_log(i ? "CH2 " : "CH1 ");
+            ts2_log(key->hold==5 ? "HOLD 5s MODE READY\r\n" : "HOLD 10s INDICATION ONLY\r\n");
+        }
         if (!event) continue;
         ts2_trace(i,event);
         if (event==TS2_MODE) {
             ts2_mode(c,!c->detached);
-            confirming[i]=1;
-            started[i]=now;
         } else if (event==TS2_SINGLE) {
             ts2_command(bench_ch,i+1,2);
             confirming[i]=0;

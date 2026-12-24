@@ -74,9 +74,9 @@ __declspec(dllexport) int runtime_test(void) {
     CHECK(!events[0] && !events[1]);
     step(1,0);
     CHECK(events[0]==1 && events[1]==1 && channels[0].on && channels[1].on && !sends);
-    edge(1);step(3954,1);edge(0); /* 3999 ms */
+    edge(1);step(4954,1);edge(0); /* 4999 ms */
     CHECK(!channels[0].detached);
-    edge(1);step(3955,1);edge(0); /* 4000 ms */
+    edge(1);step(4955,1);edge(0); /* 5000 ms */
     CHECK(channels[0].detached && !channels[1].detached);
     tap(1);step(320,0);
     CHECK(sends==0);
@@ -86,7 +86,16 @@ __declspec(dllexport) int runtime_test(void) {
     tap(1);tap(1);step(350,0);
     CHECK(last_event[0]==TS2_DOUBLE && sends==2);
     tap(1);tap(1);tap(1);
-    CHECK(last_event[0]==TS2_TRIPLE && sends==2);
+    step(324,0);
+    CHECK(events[0]==3 && last_event[0]==TS2_DOUBLE);
+    step(1,0);
+    CHECK(events[0]==4 && last_event[0]==TS2_TRIPLE && sends==2);
+    const unsigned bursts[]={4,5,6,9,260};
+    for (unsigned b=0;b<sizeof(bursts)/sizeof(bursts[0]);++b) {
+        for (unsigned j=0;j<bursts[b];++j) tap(1);
+        step(350,0);
+        CHECK(events[0]==4 && sends==2 && channels[0].on);
+    }
     edge(1);step(700,1);edge(0);
     CHECK(last_event[0]==TS2_LONG && sends==2);
     edge(1);step(10100,1);edge(0);

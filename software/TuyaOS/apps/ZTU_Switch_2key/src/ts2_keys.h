@@ -6,7 +6,7 @@
 enum { TS2_NONE, TS2_DOUBLE, TS2_TRIPLE, TS2_LONG, TS2_SINGLE, TS2_MODE };
 typedef struct {
     unsigned edge, down, up;
-    unsigned char sampled, raw, ready, stable, clicks, blocked;
+    unsigned char sampled, raw, ready, stable, clicks, blocked, hold;
 } ts2_key_t;
 
 static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
@@ -20,7 +20,10 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
        keep the full interval so a slower third click stays suppressed. */
     unsigned gap = (!detached && k->clicks == 1 ? 180u : 350u) * TS2_MS;
     if (k->clicks && !k->stable && (pressed ? k->edge : now) - k->up >= gap) {
-        unsigned char action = k->clicks == 1 ? TS2_SINGLE : (detached ? TS2_DOUBLE : TS2_NONE);
+        unsigned char action = TS2_NONE;
+        if (k->clicks == 1) action = TS2_SINGLE;
+        if (detached && k->clicks == 2) action = TS2_DOUBLE;
+        if (detached && k->clicks == 3) action = TS2_TRIPLE;
         k->clicks = 0;
         return action;
     }
@@ -29,16 +32,20 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
         if (!pressed) k->ready = 1;
         return TS2_NONE;
     }
-    if (pressed == k->stable) {
-        if (pressed && now - k->down >= 10000u*TS2_MS) {
+    /* Latch each threshold once. On release use the edge before debounce. */
+    if (k->stable && !k->blocked) {
+        unsigned held = (pressed ? now : k->edge) - k->down;
+        if (held >= 10000u*TS2_MS) {
+            k->hold = 10;
             k->blocked = 1;
             k->clicks = 0;
-        }
-        return TS2_NONE;
+        } else if (held >= 5000u*TS2_MS) k->hold = 5;
     }
+    if (pressed == k->stable) return TS2_NONE;
     k->stable = pressed;
     if (pressed) {
         k->down = k->edge;
+        k->hold = 0;
         k->blocked = 0;
         return TS2_NONE;
     }
@@ -51,13 +58,13 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
     }
     if (!k->blocked && detached && duration < 600u*TS2_MS) {
         k->up = k->edge;
-        if (++k->clicks < 3) return TS2_NONE;
-        k->clicks = 0;
-        return TS2_TRIPLE;
+        /* Four or more: discard the entire burst after the quiet interval. */
+        if (k->clicks < 4) ++k->clicks;
+        return TS2_NONE;
     }
     k->clicks = 0;
     if (k->blocked || duration >= 10000u*TS2_MS) return TS2_NONE;
-    if (duration >= 4000u*TS2_MS) return TS2_MODE;
+    if (k->hold == 5) return TS2_MODE;
     if (detached) return duration <= 3000u*TS2_MS ? TS2_LONG : TS2_NONE;
     return TS2_NONE;
 }

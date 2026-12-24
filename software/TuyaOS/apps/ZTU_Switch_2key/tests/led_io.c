@@ -60,13 +60,18 @@ __declspec(dllexport) int io_test(void) {
     sample_keys(2200,0);
     CHECK(!bench_ch[0].on && bench_ch[1].on);
     sample_keys(2500,1);
-    sample_keys(6500,0);
+    bench_step(7499u*TS2_MS);
+    CHECK(!confirming[0] && !bench_ch[0].detached);
+    bench_step(7500u*TS2_MS);
+    CHECK(confirming[0]==5 && !bench_ch[0].detached);
+    sample_keys(7660,0);
+    CHECK(started[0]==7500u*TS2_MS);
     CHECK(bench_ch[0].detached && bench_ch[0].relay && !bench_ch[0].on);
     CHECK(!bench_ch[1].detached && bench_ch[1].on);
-    sample_keys(6700,2);
+    sample_keys(7700,2);
     CHECK(!levels[GPIO_PD7]);
-    sample_keys(6800,0);
-    sample_keys(7150,0);
+    sample_keys(7800,0);
+    sample_keys(8150,0);
     CHECK(levels[GPIO_PA0] && levels[GPIO_PB6] && confirming[0]);
     unsigned pulses=0, lit=0, count=0;
     for (unsigned ms=0;ms<=2530;ms++) {
@@ -75,22 +80,39 @@ __declspec(dllexport) int io_test(void) {
         count+=red;
         lit=red;
     }
-    CHECK(pulses==6 && count==1480 && !confirming[0]);
-    sample_keys(9100,1);
-    sample_keys(9200,0);
-    sample_keys(9300,1);
-    sample_keys(9400,0);
-    sample_keys(9800,0);
-    CHECK(!bench_ch[0].on && bench_ch[0].relay);
-    sample_keys(9900,1);
-    sample_keys(10000,0);
-    CHECK(!bench_ch[0].on);
+    CHECK(pulses==5 && count==1360 && !confirming[0]);
+    sample_keys(10100,1);
+    sample_keys(10200,0);
+    sample_keys(10300,1);
     sample_keys(10400,0);
+    sample_keys(10800,0);
+    CHECK(!bench_ch[0].on && bench_ch[0].relay);
+    sample_keys(10900,1);
+    sample_keys(11000,0);
+    CHECK(!bench_ch[0].on);
+    sample_keys(11400,0);
     CHECK(bench_ch[0].on && !bench_ch[1].on);
-    sample_keys(10500,3);
-    sample_keys(16500,0);
+    sample_keys(11500,3);
+    sample_keys(17500,0);
     CHECK(!bench_ch[0].detached && bench_ch[1].detached);
     CHECK(bench_ch[0].on && !bench_ch[1].on && confirming[0] && confirming[1]);
+    sample_keys(20500,2);
+    bench_step(25500u*TS2_MS);
+    CHECK(confirming[1]==5 && bench_ch[1].detached);
+    bench_step(30499u*TS2_MS);
+    CHECK(!confirming[1] && bench_ch[1].detached);
+    bench_step(30500u*TS2_MS);
+    CHECK(confirming[1]==10 && bench_ch[1].detached);
+    sample_keys(30700,0);
+    CHECK(bench_ch[1].detached && !bench_ch[1].on);
+    pulses=lit=count=0;
+    for (unsigned ms=0;ms<=1800;ms++) {
+        unsigned red=bench_red(1,started[1]+ms*TS2_MS);
+        pulses+=red && !lit;
+        count+=red;
+        lit=red;
+    }
+    CHECK(pulses==6 && count==720 && !confirming[1]);
     CHECK(output_mask==7 && !levels[GPIO_PC4] && !levels[GPIO_PC0]);
     return 0;
 }
