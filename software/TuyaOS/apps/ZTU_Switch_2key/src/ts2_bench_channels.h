@@ -13,22 +13,9 @@ static void bench_report(u8 i) {
     ts2_log(c->relay ? "sim_relay=1\r\n" : "sim_relay=0\r\n");
 }
 
-/* Show the threshold while held. Release does not restart the pattern. */
+#include "ts2_feedback.h"
 static u8 bench_red(u8 i,u32 now) {
-    if (confirming[i]) {
-        u32 elapsed=now-started[i];
-        u8 count=confirming[i]==5 ? 5 : 6;
-        for (u8 n=0;n<count;++n) {
-            if (elapsed<150u*TS2_MS) return 0;
-            elapsed-=150u*TS2_MS;
-            u32 width=(count==5 && n>=3 ? 500u : 120u)*TS2_MS;
-            if (elapsed<width) return 1;
-            elapsed-=width;
-        }
-        if (elapsed<150u*TS2_MS) return 0;
-        confirming[i]=0;
-    }
-    return bench_ch[i].on;
+    return ts2_red(&confirming[i],started[i],now,bench_ch[i].on);
 }
 
 static void bench_step(u32 now) {

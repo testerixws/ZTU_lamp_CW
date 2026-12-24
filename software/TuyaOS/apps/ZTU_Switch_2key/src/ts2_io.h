@@ -31,7 +31,7 @@ static void ts2_io_init(void) {
 #ifdef TS2_BENCH
     ts2_log("TS2 0.1.7 RELAYS DISABLED\r\n");
 #else
-    ts2_log("TS2 0.1.3 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.1.8 RELAYS DISABLED\r\n");
 #endif
 }
 static u8 ts2_read_keys(void) {

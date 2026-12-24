@@ -2,7 +2,11 @@
 #define TS2_MS CLOCK_16M_SYS_TIMER_CLK_1MS
 #include "ts2_keys.h"
 #include "ts2_settings.h"
+#include "ts2_feedback.h"
 static ts2_key_t keys[2];
+static u8 feedback[2], reset_pending;
+static u32 feedback_start[2];
+void ts2_network_reset(void);
 static u8 startup[2], accepted_startup[2], gesture[2];
 static ts2_record_t persisted;
 static u32 changed_at;
@@ -47,7 +51,11 @@ void ts2_sync_modes(void) {
         if (requested_mode[i]!=channels[i].detached) {
             ts2_mode(&channels[i],requested_mode[i]);
             keys[i].clicks=0;
-            if (keys[i].stable) keys[i].blocked=1;
+            if (keys[i].stable) {
+                keys[i].blocked=1;
+                keys[i].hold=0;
+                feedback[i]=0;
+            }
             ts2_changed();
             app_forcedReport(i+1,ZCL_CLUSTER_GEN_ON_OFF,0xF100);
         }
@@ -80,7 +88,15 @@ void ts2_service(void) {
     u8 mask=ts2_sim_keys;
 #endif
     for (unsigned i=0;i<2;++i) {
+        u8 before=keys[i].hold;
+        u8 was_down=keys[i].stable;
         u8 event=ts2_key_poll(&keys[i],now,(mask>>i)&1,channels[i].detached);
+        if (keys[i].hold && keys[i].hold!=before) {
+            feedback[i]=keys[i].hold;
+            feedback_start[i]=now;
+        }
+        /* Release a 10 s hold once. Never send this as a gesture or mode change. */
+        if (was_down && !keys[i].stable && keys[i].hold==10) reset_pending=1;
         if (!event) continue;
 #ifdef TS2
         ts2_trace(i,event);
@@ -94,9 +110,18 @@ void ts2_service(void) {
         gesture[i]=event;
         app_forcedReport(i+1,ZCL_CLUSTER_GEN_ON_OFF,0xF103);
     }
+    u8 red[2];
+    for (unsigned i=0;i<2;++i)
+        red[i]=ts2_red(&feedback[i],feedback_start[i],now,channels[i].on);
 #ifdef TS2
-    ts2_lights(channels[0].on, channels[1].on, !channels[0].on && !channels[1].on);
+    ts2_lights(red[0],red[1],!channels[0].on && !channels[1].on);
     ts2_flush();
+#else
+    (void)red;
 #endif
     ts2_save_due();
+    if (reset_pending && feedback[0]!=10 && feedback[1]!=10) {
+        reset_pending=0;
+        ts2_network_reset();
+    }
 }

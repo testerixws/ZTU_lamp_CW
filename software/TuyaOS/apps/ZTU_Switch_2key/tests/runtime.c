@@ -34,6 +34,8 @@ static int transfer(u8 *p,unsigned n,int write){
 }
 #define nv_flashReadNew(a,b,c,n,p) transfer(p,n,0)
 #define nv_flashWriteNew(a,b,c,n,p) transfer(p,n,1)
+static unsigned resets;
+void ts2_network_reset(void) { ++resets; }
 #include "ts2_runtime.inc"
 static void app_forcedReport(u8 ep,int cluster,int attr) {
     if(cluster==6 && attr==0xf103) {++events[ep-1]; last_event[ep-1]=gesture[ep-1];}
@@ -98,7 +100,14 @@ __declspec(dllexport) int runtime_test(void) {
     }
     edge(1);step(700,1);edge(0);
     CHECK(last_event[0]==TS2_LONG && sends==2);
-    edge(1);step(10100,1);edge(0);
+    edge(1);step(5070,1);
+    CHECK(feedback[0]==5 && !resets);
+    step(5030,1);
+    CHECK(feedback[0]==10 && !resets);
+    edge(0);
+    CHECK(reset_pending && !resets);
+    step(1800,0);step(2000,0);
+    CHECK(resets==1 && !reset_pending && sends==2);
     CHECK(channels[0].detached && events[0]==5);
     requested_mode[1]=1;step(0,0);
     ticks=0xffff0000u;

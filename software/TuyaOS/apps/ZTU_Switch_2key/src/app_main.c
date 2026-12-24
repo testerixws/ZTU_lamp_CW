@@ -6,6 +6,11 @@ extern af_simple_descriptor_t ts2_eps[];
 void ts2_register(void);
 void ts2_sync_modes(void);
 void ts2_service(void);
+/* Network only. Keep the application NV module and restart commissioning. */
+void ts2_network_reset(void) {
+    tl_bdbReset2FN();
+    drv_pm_longSleep(PM_SLEEP_MODE_DEEPSLEEP, PM_WAKEUP_SRC_TIMER, 3*1000);
+}
 static void ts2_foundation(zclIncoming_t *msg) {
     (void)msg;
     ts2_sync_modes();
