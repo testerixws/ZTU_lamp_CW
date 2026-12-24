@@ -45,6 +45,18 @@ static void edge(u8 mask) {step(20,mask);step(25,mask);}
 static void tap(u8 mask) {edge(mask);edge(0);}
 #define CHECK(expr) do {if(!(expr))return __LINE__;} while(0)
 __declspec(dllexport) int runtime_test(void) {
+    /* A second press exactly at the deadline starts a separate click. */
+    for (unsigned mode=0;mode<2;++mode) {
+        ts2_key_t key={0};
+        unsigned limit=(mode ? 350u : 180u)*TS2_MS;
+        unsigned base=0xffff0000u;
+        key.ready=1;
+        key.clicks=1;
+        key.up=base;
+        CHECK(ts2_key_poll(&key,base+limit-1,0,mode)==TS2_NONE);
+        CHECK(ts2_key_poll(&key,base+limit,1,mode)==TS2_SINGLE);
+        CHECK(ts2_key_poll(&key,base+limit+25u*TS2_MS,1,mode)==TS2_NONE && key.stable);
+    }
     ts2_load();
     CHECK(!dirty && !channels[0].on && !channels[1].on);
     step(0,1);step(6000,1);edge(0);
@@ -55,7 +67,10 @@ __declspec(dllexport) int runtime_test(void) {
     CHECK(!events[0] && !channels[0].on);
     tap(2);tap(2);tap(2);step(350,0);
     CHECK(!events[1] && !channels[1].on);
-    tap(3);step(324,0);
+    /* tap ends 25 ms after release, next edge starts 20 ms later. */
+    tap(1);step(134,0);tap(1);step(304,0);tap(1);step(350,0);
+    CHECK(!events[0] && !channels[0].on); /* 179 ms then 349 ms */
+    tap(3);step(154,0);
     CHECK(!events[0] && !events[1]);
     step(1,0);
     CHECK(events[0]==1 && events[1]==1 && channels[0].on && channels[1].on && !sends);

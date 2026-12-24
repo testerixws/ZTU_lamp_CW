@@ -43,7 +43,9 @@ __declspec(dllexport) int io_test(void) {
     sample_keys(100,3);
     sample_keys(200,0);
     CHECK(levels[GPIO_PB6] && levels[GPIO_PD7] && levels[GPIO_PA0]);
-    sample_keys(550,0);
+    bench_step(379u*TS2_MS);
+    CHECK(levels[GPIO_PB6] && levels[GPIO_PD7] && levels[GPIO_PA0]);
+    bench_step(380u*TS2_MS);
     CHECK(!levels[GPIO_PB6] && !levels[GPIO_PD7] && !levels[GPIO_PA0]);
     sample_keys(600,1);
     sample_keys(700,0);

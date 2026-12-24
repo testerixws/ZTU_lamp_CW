@@ -16,7 +16,10 @@ static inline unsigned char ts2_key_poll(ts2_key_t *k, unsigned now,
         k->raw = pressed;
         k->edge = now;
     }
-    if (k->clicks && !k->stable && (pressed ? k->edge : now) - k->up >= 350u*TS2_MS) {
+    /* Shorten only the pending Normal single. Once a burst is detected,
+       keep the full interval so a slower third click stays suppressed. */
+    unsigned gap = (!detached && k->clicks == 1 ? 180u : 350u) * TS2_MS;
+    if (k->clicks && !k->stable && (pressed ? k->edge : now) - k->up >= gap) {
         unsigned char action = k->clicks == 1 ? TS2_SINGLE : (detached ? TS2_DOUBLE : TS2_NONE);
         k->clicks = 0;
         return action;

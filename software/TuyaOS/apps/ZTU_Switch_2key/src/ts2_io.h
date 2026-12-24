@@ -29,7 +29,7 @@ static void ts2_io_init(void) {
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
 #ifdef TS2_BENCH
-    ts2_log("TS2 0.1.5 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.1.6 RELAYS DISABLED\r\n");
 #else
     ts2_log("TS2 0.1.3 RELAYS DISABLED\r\n");
 #endif
