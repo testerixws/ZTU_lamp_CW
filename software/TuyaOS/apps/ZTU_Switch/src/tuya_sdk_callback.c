@@ -93,7 +93,7 @@ OPERATE_RET tuya_main_loop(VOID_T)
         event = button_poll(now_ms);
         UINT8_T stage = button_hold_stage();
         if (stage && stage != before) {
-            confirmation_start = now_ms;
+            confirmation_start = button_signal_start();
             reset_pattern = stage == 10;
             confirming = TRUE;
             SWITCH_LOG("KEY hold=%u s\r\n", (unsigned)stage);

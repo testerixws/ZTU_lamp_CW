@@ -1,6 +1,7 @@
 #include "button.h"
 
 #include "app_config.h"
+#include "led.h"
 #include "tkl_gpio.h"
 
 static UINT32_T edge_ms;
@@ -10,6 +11,12 @@ static BOOL_T candidate_pressed;
 static BOOL_T stable_pressed;
 static BOOL_T ready;
 static UINT8_T stage;
+static BOOL_T expired;
+
+UINT32_T button_signal_start(VOID_T)
+{
+    return pressed_ms + (stage == 10 ? SWITCH_BUTTON_HOLD_MS : SWITCH_MODE_HOLD_MS);
+}
 
 UINT8_T button_hold_stage(VOID_T)
 {
@@ -78,22 +85,31 @@ BUTTON_EVENT_E button_poll(UINT32_T now_ms)
         }
         return BUTTON_NONE;
     }
-    if (stable_pressed) {
+    if (stable_pressed && !expired) {
         UINT32_T duration = (pressed ? now_ms : edge_ms) - pressed_ms;
-        if (duration >= SWITCH_BUTTON_HOLD_MS) stage = 10;
+        if (duration >= SWITCH_BUTTON_HOLD_MS) {
+            BOOL_T ignored;
+            stage = 10;
+            expired = !led_mode_pattern(duration - SWITCH_BUTTON_HOLD_MS, TRUE, &ignored);
+        }
         else if (stage == 0 && duration >= SWITCH_MODE_HOLD_MS) stage = 5;
     }
     if (stable_pressed == pressed) return BUTTON_NONE;
     stable_pressed = pressed;
     if (pressed) {
         pressed_ms = edge_ms;
+        expired = FALSE;
         stage = 0;
         return BUTTON_NONE;
     }
 
     /* A threshold only arms the command. Commit it once on release. */
     if (stage) {
+        BOOL_T ignored;
         clicks = 0;
+        /* Use the release edge, not the end of the debounce interval. */
+        if (expired || !led_mode_pattern(edge_ms - button_signal_start(), stage == 10, &ignored))
+            return BUTTON_NONE;
         return stage == 10 ? BUTTON_HOLD : BUTTON_MODE;
     }
     UINT32_T duration = edge_ms - pressed_ms;
