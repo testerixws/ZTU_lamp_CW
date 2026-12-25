@@ -34,11 +34,11 @@ static void ts2_io_init(void) {
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
 #ifdef TS2_GPIO_PROBE
-    ts2_log("TS2 0.1.11 GPIO PROBE PC4 PC0 NO POWER BOARD\r\n");
+    ts2_log("TS2 0.1.12 GPIO PROBE PC4 PC0 NO POWER BOARD\r\n");
 #elif defined(TS2_BENCH)
-    ts2_log("TS2 0.1.10 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.1.12 RELAYS DISABLED\r\n");
 #else
-    ts2_log("TS2 0.1.9 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.1.12 RELAYS DISABLED\r\n");
 #endif
 }
 static u8 ts2_read_keys(void) {

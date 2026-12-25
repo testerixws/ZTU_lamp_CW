@@ -26,7 +26,7 @@ def verify(folder, name="EM0SW2", probe=False):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        banner = b"TS2 0.1.11 GPIO PROBE" if probe else b"TS2 0.1.10 RELAYS DISABLED"
+        banner = b"TS2 0.1.12 GPIO PROBE" if probe else b"TS2 0.1.12 RELAYS DISABLED"
         if not all(s in data for s in (banner, b"CHANNEL TEST",
                                        b"SDK MAC 76000=", b"SDK CFG 77000=", b"HIGH_SEEN=")):
             raise ValueError("Unexpected bench firmware version or test mode")
@@ -41,7 +41,7 @@ def verify(folder, name="EM0SW2", probe=False):
         raise ValueError("Invalid OTA header or payload")
     print(f"BIN {len(data)}, slot left {0x32000-len(data)}, SHA256 {hashlib.sha256(data).hexdigest()}")
     print(f"OTA {len(packet)}, manufacturer {mfr:#06x}, type {kind:#06x}, version {fw:#010x}")
-    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01033001):
+    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01123001):
         raise ValueError("Unexpected TS2 OTA identity")
     print(name, "development only. Do not flash TS0002.")
 

@@ -17,14 +17,16 @@ static status_t ts2_onoff(zclIncomingAddrInfo_t *addr, u8 cmd, void *payload) {
 }
 
 #define COUNT_TS2(x) (sizeof(x)/sizeof((x)[0]))
-#define TS2_ATTRS(i) { \
+#define TS2_ATTRS(i) \
     {ZCL_ATTRID_ONOFF, ZCL_BOOLEAN, RR, &channels[i].on}, \
     {ZCL_ATTRID_START_UP_ONOFF, ZCL_ENUM8, RW, &startup[i]}, \
+    {0xF101, ZCL_ENUM8, RW, &led_request.red[i]}, \
     {0xF103, ZCL_ENUM8, R, &gesture[i]}, \
     {0xF100, ZCL_BOOLEAN, RW, &requested_mode[i]}, \
-    {ZCL_ATTRID_GLOBAL_CLUSTER_REVISION, ZCL_UINT16, R, (u8*)&zcl_attr_global_clusterRevision} }
-static const zclAttrInfo_t attrs1[] = TS2_ATTRS(0);
-static const zclAttrInfo_t attrs2[] = TS2_ATTRS(1);
+    {ZCL_ATTRID_GLOBAL_CLUSTER_REVISION, ZCL_UINT16, R, (u8*)&zcl_attr_global_clusterRevision}
+static const zclAttrInfo_t attrs1[] = { TS2_ATTRS(0),
+    {0xF104, ZCL_BOOLEAN, RW, &led_request.blue} };
+static const zclAttrInfo_t attrs2[] = { TS2_ATTRS(1) };
 #define TS2_BASIC {ZCL_CLUSTER_GEN_BASIC, MANUFACTURER_CODE_NONE, ZCL_BASIC_ATTR_NUM, basic_attrTbl, zcl_basic_register, app_basicCb}
 #define TS2_GROUPS {ZCL_CLUSTER_GEN_GROUPS, MANUFACTURER_CODE_NONE, ZCL_GROUP1_ATTR_NUM, group1_attrTbl, zcl_group_register, NULL}
 #define TS2_ONOFF(a) {ZCL_CLUSTER_GEN_ON_OFF, MANUFACTURER_CODE_NONE, COUNT_TS2(a), a, zcl_onOff_register, ts2_onoff}

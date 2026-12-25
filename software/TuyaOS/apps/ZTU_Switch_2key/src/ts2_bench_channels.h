@@ -1,5 +1,21 @@
 #pragma once
 #include "ts2_logic.h"
+#include "ts2_backlight.h"
+static ts2_led_config_t bench_led=TS2_LED_DEFAULT;
+#ifndef TS2_GPIO_PROBE
+/* Bench-only shortcuts in the unused Normal hold range. Never drive outputs. */
+static void bench_adjust(u8 i,u32 duration) {
+    if (duration>=2000u*TS2_MS && duration<3000u*TS2_MS) {
+        u8 mode=bench_led.red[i]==TS2_LED_INVERTED ? TS2_LED_OFF : bench_led.red[i]+1;
+        bench_led.red[i]=mode;
+        ts2_log(i ? "CH2 RED " : "CH1 RED ");
+        ts2_log(mode==TS2_LED_OFF ? "OFF\r\n" : mode==TS2_LED_NORMAL ? "NORMAL\r\n" : "INVERTED\r\n");
+    } else if (i==0 && duration>=3500u*TS2_MS && duration<4500u*TS2_MS) {
+        bench_led.blue=!bench_led.blue;
+        ts2_log(bench_led.blue ? "BLUE ENABLED\r\n" : "BLUE DISABLED\r\n");
+    }
+}
+#endif
 static ts2_key_t bench_keys[2];
 static ts2_channel_t bench_ch[2];
 static u8 confirming[2], previous;
@@ -20,7 +36,7 @@ static void bench_report(u8 i) {
 
 #include "ts2_feedback.h"
 static u8 bench_red(u8 i,u32 now) {
-    return ts2_red(&confirming[i],started[i],now,bench_ch[i].on);
+    return ts2_red(&confirming[i],started[i],now,ts2_indicator(bench_led.red[i],bench_ch[i].on));
 }
 
 static void bench_step(u32 now) {
@@ -36,6 +52,10 @@ static void bench_step(u32 now) {
             ts2_log(i ? "CH2 " : "CH1 ");
             ts2_log(key->hold==5 ? "HOLD 5s MODE READY\r\n" : "HOLD 10s RESET SIMULATION\r\n");
         }
+#ifndef TS2_GPIO_PROBE
+        if (!event && !c->detached && !key->blocked && (previous & (1u<<i)) && !key->stable)
+            bench_adjust(i,key->edge-key->down);
+#endif
         if (!event) continue;
         ts2_trace(i,event);
         if (event==TS2_MODE) {
@@ -54,5 +74,5 @@ static void bench_step(u32 now) {
     if ((stable^previous)&1) ts2_log(stable&1 ? "PB1 DOWN\r\n":"PB1 UP\r\n");
     if ((stable^previous)&2) ts2_log(stable&2 ? "PB5 DOWN\r\n":"PB5 UP\r\n");
     previous=stable;
-    ts2_lights(bench_red(0,now),bench_red(1,now),!bench_ch[0].on && !bench_ch[1].on);
+    ts2_lights(bench_red(0,now),bench_red(1,now),ts2_blue(bench_led.blue,bench_ch[0].on,bench_ch[1].on));
 }
