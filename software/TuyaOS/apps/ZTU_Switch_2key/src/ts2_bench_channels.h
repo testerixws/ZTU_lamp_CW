@@ -10,7 +10,12 @@ static void bench_report(u8 i) {
     ts2_log(i ? "CH2 " : "CH1 ");
     ts2_log(c->on ? "ON " : "OFF ");
     ts2_log(c->detached ? "DETACHED " : "NORMAL ");
+#ifdef TS2_GPIO_PROBE
+    ts2_log(i ? "PC0=" : "PC4=");
+    ts2_log(c->relay ? "1\r\n" : "0\r\n");
+#else
     ts2_log(c->relay ? "sim_relay=1\r\n" : "sim_relay=0\r\n");
+#endif
 }
 
 #include "ts2_feedback.h"
@@ -39,6 +44,10 @@ static void bench_step(u32 now) {
             ts2_command(bench_ch,i+1,2);
             confirming[i]=0;
         } else continue;
+#ifdef TS2_GPIO_PROBE
+        /* No startup test pulses. Only accepted single/mode actions reach here. */
+        gpio_write(i ? TS2_RELAY_Q6 : TS2_RELAY_Q2,c->relay);
+#endif
         bench_report(i);
     }
     u8 stable=bench_keys[0].stable | (bench_keys[1].stable<<1);

@@ -13,6 +13,9 @@
 #define TS2_UART_TX       GPIO_PC2  /* U1.22 */
 #define TS2_UART_RX       GPIO_PC3  /* U1.23 */
 /* PC1/Q4, PB4 and PA1 are unused options. Reserve PA7 for SWS. */
+#if defined(TS2_GPIO_PROBE) && (!defined(TS2_BENCH) || !TS2_BENCH)
+#error PC4/PC0 probe requires the isolated bench
+#endif
 #if defined(TS2_ENABLE_OUTPUTS) && TS2_ENABLE_OUTPUTS
 #error Verify power board connections, keys and LED polarity before enabling outputs
 #endif

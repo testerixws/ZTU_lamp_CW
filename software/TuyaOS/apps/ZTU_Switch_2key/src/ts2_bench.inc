@@ -1,4 +1,4 @@
-/* Isolated control board only. No Zigbee, NV, OTA migration or relay drive. */
+/* Isolated control board only. No Zigbee, NV, OTA migration or power board. */
 #define TS2_MS CLOCK_16M_SYS_TIMER_CLK_1MS
 #include "ts2_keys.h"
 #include "ts2_io.h"

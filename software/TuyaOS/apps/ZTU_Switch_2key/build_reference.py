@@ -17,7 +17,7 @@ SDK_SHA256 = "81f7c49e4402b7a11cf025830506af4246de5d964656798e7916afdb4ea397f6"
 REV = "2d130ef9ef685442215a929fd506dbb50a9f1ecf"
 
 
-def verify(folder, name="EM0SW2"):
+def verify(folder, name="EM0SW2", probe=False):
     data = (folder / (name + ".bin")).read_bytes()
     if not (28 < len(data) <= 0x32000 and data[8:12] == b"KNLT"
             and int.from_bytes(data[24:28], "little") == len(data)
@@ -26,7 +26,8 @@ def verify(folder, name="EM0SW2"):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        if not all(s in data for s in (b"TS2 0.1.10 RELAYS DISABLED", b"CHANNEL TEST",
+        banner = b"TS2 0.1.11 GPIO PROBE" if probe else b"TS2 0.1.10 RELAYS DISABLED"
+        if not all(s in data for s in (banner, b"CHANNEL TEST",
                                        b"SDK MAC 76000=", b"SDK CFG 77000=", b"HIGH_SEEN=")):
             raise ValueError("Unexpected bench firmware version or test mode")
         print("BENCH", len(data), hashlib.sha256(data).hexdigest())
@@ -59,7 +60,9 @@ def export_bench(folder):
     print("Exported", target)
 
 
-def main(two_key=False, bench=False):
+def main(two_key=False, bench=False, probe=False):
+    if probe and not (two_key and bench):
+        raise ValueError("GPIO probe requires isolated TS2 bench")
     WORK.mkdir(exist_ok=True)
     if not SDK.exists():
         from urllib.request import urlopen
@@ -95,11 +98,13 @@ def main(two_key=False, bench=False):
     if bench:
         name = "TS2_BENCH"
         flags += " -DTS2_BENCH=1"
+        if probe:
+            flags += " -DTS2_GPIO_PROBE=1"
     make = [shutil.which("make") or "make", "PROJECT_NAME="+name, "POJECT_DEF="+flags,
             "TC32_PATH="+tc.as_posix()+"/", "CC=tc32-elf-gcc"]
     for target in [["pre-build"], ["-j4", "bin/TS2_BENCH.bin" if bench else "main-build"]]:
         subprocess.run(make+target, cwd=dest, env=env, check=True)
-    verify(dest/"bin", name)
+    verify(dest/"bin", name, probe)
     if two_key:
         symbols = subprocess.check_output([tc/"tc32-elf-nm.exe", dest/"build"/(name+".elf")],
                                           env=env, text=True)

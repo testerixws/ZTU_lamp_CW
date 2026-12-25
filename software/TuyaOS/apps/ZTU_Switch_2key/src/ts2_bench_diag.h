@@ -60,7 +60,11 @@ static void bench_watch(u32 now,u8 first) {
     report_time=now;
     last=pins;
     reported_high=seen_high;
+#ifdef TS2_GPIO_PROBE
+    ts2_log(pins&1 ? "READ PC4=1" : "READ PC4=0");
+#else
     ts2_log(pins&1 ? "IN PC4=1" : "IN PC4=0");
+#endif
     ts2_log(pins&2 ? " PC0=1" : " PC0=0");
     ts2_log(" HIGH_SEEN=");
     bench_hex(seen_high,1);

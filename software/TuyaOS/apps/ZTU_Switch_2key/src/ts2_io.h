@@ -17,6 +17,11 @@ static void ts2_flush(void) {
 static void ts2_io_init(void) {
     gpio_input_init(TS2_RELAY_Q2, PM_PIN_PULLDOWN_100K);
     gpio_input_init(TS2_RELAY_Q6, PM_PIN_PULLDOWN_100K);
+#ifdef TS2_GPIO_PROBE
+    /* Both pins are inputs with pulldowns. Preload LOW before output enable. */
+    gpio_output_init(TS2_RELAY_Q2, 0);
+    gpio_output_init(TS2_RELAY_Q6, 0);
+#endif
     gpio_input_init(TS2_KEY_SW2, PM_PIN_PULLUP_10K);
     gpio_input_init(TS2_KEY_SW3, PM_PIN_PULLUP_10K);
     gpio_output_init(TS2_LED_D7, 1);
@@ -28,7 +33,9 @@ static void ts2_io_init(void) {
     uart_dma_enable(0,0);
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
-#ifdef TS2_BENCH
+#ifdef TS2_GPIO_PROBE
+    ts2_log("TS2 0.1.11 GPIO PROBE PC4 PC0 NO POWER BOARD\r\n");
+#elif defined(TS2_BENCH)
     ts2_log("TS2 0.1.10 RELAYS DISABLED\r\n");
 #else
     ts2_log("TS2 0.1.9 RELAYS DISABLED\r\n");
