@@ -25,6 +25,8 @@ def inspect(data, expected=0x80000):
         print("IEEE candidate (little endian):", raw[::-1].hex())
     sector = data[cfg:cfg+4096]
     print(f"Factory area @{cfg:#x}: non-FF={4096-sector.count(255)}")
+    if sector == bytes([255])*4096:
+        errors.append("erased factory sector")
     if not any(sector):
         errors.append("zero-filled factory sector")
     for offset, size in [(0,1),(0x42,2),(0x80,2),(0xc0,7),(0x100,2),(0x1c0,1)]:
@@ -41,9 +43,18 @@ def main():
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path, nargs="?")
     parser.add_argument("--reference-1m", action="store_true", help="previous 1 MiB switch only")
+    parser.add_argument("--ieee", help="Expected IEEE of the board being read, for 512 KiB Telink")
     args = parser.parse_args()
     data = args.first.read_bytes()
     errors = inspect(data, 0x100000 if args.reference_1m else 0x80000)
+    if args.ieee:
+        from prepare_ieee import mac_field
+        if args.reference_1m or len(data)!=0x80000:
+            errors.append("IEEE layout comparison requires a 512 KiB read")
+        elif data[0x76000:0x76008]!=mac_field(args.ieee):
+            errors.append("Expected IEEE does not match SDK Telink format at 0x76000")
+        else:
+            print("Expected IEEE matches Telink 6+2 layout")
     if args.second:
         if args.first.samefile(args.second):
             errors.append("same file supplied twice")

@@ -29,6 +29,9 @@
 #include "ext_ota.h"
 
 extern void drv_calib_adc_verf(void);
+#if defined(TS2) && !defined(TS2_BENCH)
+extern void ts2_preflight(void);
+#endif
 /*
  * system clock configuration
  */
@@ -107,6 +110,9 @@ startup_state_e drv_platform_init(void)
 	sysTimerPerUs = sys_tick_per_us;
 
 	gpio_init(TRUE);
+#if defined(TS2) && !defined(TS2_BENCH)
+    ts2_preflight();
+#endif
 
 #if UART_PRINTF_MODE
 	DEBUG_TX_PIN_INIT();
@@ -115,7 +121,7 @@ startup_state_e drv_platform_init(void)
 	/* Get calibration info to improve performance */
 	if(state != SYSTEM_DEEP_RETENTION){
 		// Проверка на старт по 0x20000
-#ifndef TS2_BENCH
+#ifndef TS2
 		tuya_zigbee_ota();
 #endif
 #if PM_ENABLE

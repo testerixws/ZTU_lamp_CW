@@ -10,6 +10,7 @@
 #ifdef TS2_BENCH
 #include "ts2_bench.inc"
 #else
+#ifndef TS2
 #define ID_BOOTABLE 0x544c4e4b
 
 #define OTA1_FADDR 				0x000000
@@ -82,6 +83,7 @@ void tuya_zigbee_ota(void) {
 	}
 }
 
+#endif /* legacy Tuya migration */
 extern void user_init(bool isRetention);
 
 int flash_main(void){
@@ -158,12 +160,14 @@ int flash_main(void){
 
 _attribute_ram_code_
 int main(void) {
+#ifndef TS2
     // Проверка на старт из Tuya boot_loder (старт с 0x20000 не проверяется)
 	if(flag_addr_ok != TEST_CONST_FLASH) {
 		// clock_init(SYS_CLK_24M_Crystal);
 		tuya_zigbee_ota();
 	}
-	return flash_main();
+#endif
+    return flash_main();
 }
 
 

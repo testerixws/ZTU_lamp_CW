@@ -10,16 +10,10 @@ static void bench_hex(u32 value,u8 digits) {
     ts2_log(buf);
 }
 
+#include "ts2_flash_check.h"
 static const char *bench_sector(u32 base) {
-    u8 page[64], all_zero=1, all_ff=1;
-    for (unsigned off=0;off<4096;off+=sizeof(page)) {
-        flash_read_page(base+off,sizeof(page),page);
-        for (unsigned j=0;j<sizeof(page);++j) {
-            if (page[j]) all_zero=0;
-            if (page[j]!=0xff) all_ff=0;
-        }
-    }
-    return all_zero ? "ALL_00" : all_ff ? "ALL_FF" : "OTHER";
+    static const char *const kind[]={"ALL_00","ALL_FF","OTHER"};
+    return kind[ts2_sector_kind(base)];
 }
 
 static void bench_flash_probe(void) {

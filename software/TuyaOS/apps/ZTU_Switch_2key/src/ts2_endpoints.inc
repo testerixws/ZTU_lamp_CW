@@ -5,6 +5,19 @@ static ts2_channel_t channels[2];
 static u8 requested_mode[2];
 
 #include "ts2_runtime.inc"
+#include "ts2_flash_check.h"
+
+/* Runs after GPIO setup, before radio, NV and Zigbee stack startup. */
+void ts2_preflight(void) {
+    ts2_io_init();
+    const char *reason=ts2_flash_blocker();
+    if (reason) {
+        ts2_log("STOP FLASH ");
+        ts2_log(reason);
+        ts2_log("\r\n");
+        for (;;) ts2_flush();
+    }
+}
 
 static status_t ts2_onoff(zclIncomingAddrInfo_t *addr, u8 cmd, void *payload) {
     (void)payload;
@@ -57,7 +70,14 @@ void ts2_register(void) {
     zcl_register(2, COUNT_TS2(second), (zcl_specClusterInfo_t*)second);
     for (u8 ep = 3; ep <= 4; ++ep)
         zcl_register(ep, COUNT_TS2(key), (zcl_specClusterInfo_t*)key);
-    ts2_io_init();
-    ts2_log("ZIGBEE\r\n");
+    ts2_log("ZIGBEE IEEE=0x");
+    const u8 *ieee=ZB_PIB_EXTENDED_ADDRESS();
+    for (int i=7;i>=0;--i) {
+        const char *digits="0123456789abcdef";
+        char pair[3]={digits[ieee[i]>>4],digits[ieee[i]&15],0};
+        ts2_log(pair);
+    }
+    ts2_log("\r\n");
     ts2_load();
+    ts2_apply_outputs();
 }

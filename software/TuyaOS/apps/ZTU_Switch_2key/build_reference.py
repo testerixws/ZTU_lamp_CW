@@ -1,6 +1,7 @@
 """Build TS2 or the upstream EM0SW2 reference on Windows. No device I/O."""
 import binascii
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -26,7 +27,7 @@ def verify(folder, name="EM0SW2", probe=False):
     if name == "TS2_BENCH":
         if list(folder.glob("*.zigbee")):
             raise ValueError("Unexpected OTA in bench build")
-        banner = b"TS2 0.1.12 GPIO PROBE" if probe else b"TS2 0.1.12 RELAYS DISABLED"
+        banner = b"TS2 0.2.0 GPIO PROBE" if probe else b"TS2 0.2.0 RELAYS DISABLED"
         if not all(s in data for s in (banner, b"CHANNEL TEST",
                                        b"SDK MAC 76000=", b"SDK CFG 77000=", b"HIGH_SEEN=")):
             raise ValueError("Unexpected bench firmware version or test mode")
@@ -41,15 +42,39 @@ def verify(folder, name="EM0SW2", probe=False):
         raise ValueError("Invalid OTA header or payload")
     print(f"BIN {len(data)}, slot left {0x32000-len(data)}, SHA256 {hashlib.sha256(data).hexdigest()}")
     print(f"OTA {len(packet)}, manufacturer {mfr:#06x}, type {kind:#06x}, version {fw:#010x}")
-    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x01123001):
+    if name == "TS0002" and (mfr, kind, fw) != (0xea60, 0xd3a6, 0x02003001):
         raise ValueError("Unexpected TS2 OTA identity")
     print(name, "development only. Do not flash TS0002.")
 
 
-def export_bench(folder):
+def export_network(folder):
+    ota, = folder.glob("*.zigbee")
+    packet = ota.read_bytes()
+    mfr, kind, fw = struct.unpack_from("<HHI", packet, 10)
+    version = "0.2.0"
+    entry = dict(url="firmware/"+ota.name, manufacturerCode=mfr, imageType=kind,
+                 fileVersion=fw, fileVersionString=version, fileSize=len(packet),
+                 fileName=ota.name, sha512=hashlib.sha512(packet).hexdigest(),
+                 otaHeaderString=packet[20:52].rstrip(b"\0").decode("ascii"))
+    stage = BASE / "output" / "firmware"
+    stage.mkdir(parents=True, exist_ok=True)
+    index = "ZTU_Switch_2key_OTA_"+version+".json"
+    with tempfile.TemporaryDirectory(dir=stage) as tmp:
+        tmp = Path(tmp)
+        (tmp/ota.name).write_bytes(packet)
+        (tmp/index).write_text(json.dumps([entry], indent=2)+"\n", encoding="utf-8")
+        if hashlib.sha512((tmp/ota.name).read_bytes()).hexdigest()!=entry["sha512"]:
+            raise IOError("Staged OTA checksum mismatch")
+        for filename in (ota.name,index):
+            (tmp/filename).replace(stage/filename)
+    print("Local OTA candidate only:",stage/index)
+    export_bin(folder,"TS0002.bin")
+
+
+def export_bin(folder, filename):
     out = BASE / "out"
     out.mkdir(exist_ok=True)
-    src = folder / "TS2_BENCH.bin"
+    src = folder / filename
     target = out / src.name
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         staged = Path(tmp) / src.name
@@ -58,6 +83,8 @@ def export_bench(folder):
             raise IOError(f"Copy mismatch: {src}")
         staged.replace(target)
     print("Exported", target)
+    other = "TS2_BENCH.bin" if filename=="TS0002.bin" else "TS0002.bin"
+    (out/other).unlink(missing_ok=True)
 
 
 def main(two_key=False, bench=False, probe=False):
@@ -116,17 +143,20 @@ def main(two_key=False, bench=False, probe=False):
             if forbidden & names or not required <= names:
                 raise ValueError("Unexpected bench ELF: "+str((forbidden & names) | (required - names)))
             print("Bench ELF checks passed")
-            export_bench(dest/"bin")
+            export_bin(dest/"bin","TS2_BENCH.bin")
             return
-        missing = {"ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
-        legacy = {"dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
+        missing = {"ts2_preflight", "ota_init", "ts2_eps", "ts2_register", "ts2_onoff", "zcl_onOff_off", "zcl_onOff_on"} - names
+        legacy = {"tuya_zigbee_ota", "dev_relay_init", "dev_gpios_init", "set_relay_status", "buttonTask",
                   "switchFirstStart", "test_nv_version"} & names
         if missing or legacy:
             raise ValueError(f"Unexpected TS2 linkage: missing={missing}, legacy={legacy}")
-        if b"ZTU_Switch_2key" not in (dest/"bin/TS0002.bin").read_bytes():
+        if not all(v in (dest/"bin/TS0002.bin").read_bytes() for v in (b"ZTU_Switch_2key", b"\x050.2.0", b"STOP FLASH ")):
             raise ValueError("Missing TS2 model identifier")
+        image = (dest/"bin/TS0002.bin").read_bytes()
+        if any(tag in image for tag in (b"reset simulated", b"sim_relay=", b"CHANNEL TEST")):
+            raise ValueError("Unexpected bench logic in network image")
         print("TS2 model and ELF checks passed")
-        # During driver bring-up, network builds stay in the private work directory.
+        export_network(dest/"bin")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,6 @@
 #if defined(TS2_GPIO_PROBE) && (!defined(TS2_BENCH) || !TS2_BENCH)
 #error PC4/PC0 probe requires the isolated bench
 #endif
-#if defined(TS2_ENABLE_OUTPUTS) && TS2_ENABLE_OUTPUTS
-#error Verify power board connections, keys and LED polarity before enabling outputs
+#if defined(TS2_GPIO_PROBE) || (defined(TS2) && !defined(TS2_BENCH))
+#define TS2_DRIVE_PC4_PC0 1
 #endif

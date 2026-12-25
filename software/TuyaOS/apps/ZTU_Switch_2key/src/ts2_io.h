@@ -17,7 +17,7 @@ static void ts2_flush(void) {
 static void ts2_io_init(void) {
     gpio_input_init(TS2_RELAY_Q2, PM_PIN_PULLDOWN_100K);
     gpio_input_init(TS2_RELAY_Q6, PM_PIN_PULLDOWN_100K);
-#ifdef TS2_GPIO_PROBE
+#ifdef TS2_DRIVE_PC4_PC0
     /* Both pins are inputs with pulldowns. Preload LOW before output enable. */
     gpio_output_init(TS2_RELAY_Q2, 0);
     gpio_output_init(TS2_RELAY_Q6, 0);
@@ -34,11 +34,11 @@ static void ts2_io_init(void) {
     uart_irq_enable(0,0);
     tx_index=tx_read=tx_write=0;
 #ifdef TS2_GPIO_PROBE
-    ts2_log("TS2 0.1.12 GPIO PROBE PC4 PC0 NO POWER BOARD\r\n");
+    ts2_log("TS2 0.2.0 GPIO PROBE PC4 PC0 NO POWER BOARD\r\n");
 #elif defined(TS2_BENCH)
-    ts2_log("TS2 0.1.12 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.2.0 RELAYS DISABLED\r\n");
 #else
-    ts2_log("TS2 0.1.12 RELAYS DISABLED\r\n");
+    ts2_log("TS2 0.2.0 ZIGBEE PC4 PC0 LOW\r\n");
 #endif
 }
 static u8 ts2_read_keys(void) {
@@ -50,7 +50,13 @@ static void ts2_lights(u8 a,u8 b,u8 q1) {
     gpio_write(TS2_LIGHT_Q1,q1);
 }
 static void ts2_trace(u8 channel,u8 event) {
-    static const char *const labels[]={"","double","triple","long","single","mode","reset simulated"};
+    static const char *const labels[]={"","double","triple","long","single","mode",
+#ifdef TS2_BENCH
+        "reset simulated"
+#else
+        "network reset"
+#endif
+    };
     ts2_log(channel ? "SW3 PB5 " : "SW2 PB1 ");
     ts2_log(labels[event]);
     ts2_log("\r\n");

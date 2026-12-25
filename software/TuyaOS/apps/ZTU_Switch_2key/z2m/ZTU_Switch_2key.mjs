@@ -69,8 +69,9 @@ export default {
     zigbeeModel: ['ZTU_Switch_2key'],
     model: 'ZTU_Switch_2key',
     vendor: 'DIY',
-    description: 'Dual switch with independent detached channels',
+    description: 'Dual switch with independent channel modes and shared blue backlight',
     ota: true,
+    meta: {multiEndpointSkip: ['blue_backlight', 'action']},
     extend: [
         deviceEndpoints({endpoints: {left: 1, right: 2, key_left: 3, key_right: 4}}),
         onOff({endpointNames: channels, powerOnBehavior: true, configureReporting: false}),

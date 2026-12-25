@@ -12,4 +12,5 @@ bin/
 *.lst
 *.map
 /out/
+/output/
 tests/

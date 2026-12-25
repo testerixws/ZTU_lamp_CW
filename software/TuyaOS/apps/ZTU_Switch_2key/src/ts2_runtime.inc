@@ -92,6 +92,16 @@ static void ts2_dispatch(u8 ep,u8 cmd) {
 }
 #ifdef TS2
 #include "ts2_io.h"
+static void ts2_apply_outputs(void) {
+    static u8 previous=0xff;
+    u8 mask=channels[0].relay | (channels[1].relay<<1);
+    if (mask==previous) return;
+    gpio_write(TS2_RELAY_Q2,channels[0].relay);
+    gpio_write(TS2_RELAY_Q6,channels[1].relay);
+    previous=mask;
+    ts2_log(mask&1 ? "OUT PC4=1" : "OUT PC4=0");
+    ts2_log(mask&2 ? " PC0=1\r\n" : " PC0=0\r\n");
+}
 #else
 static u8 ts2_sim_keys;
 #endif
@@ -99,6 +109,12 @@ void ts2_service(void) {
     ts2_sync_modes();
     u32 now=clock_time();
 #ifdef TS2
+    static u8 previous_join=0xff;
+    u8 joined=!!zb_isDeviceJoinedNwk();
+    if (joined!=previous_join) {
+        ts2_log(joined ? "NET JOINED\r\n" : "NET OFFLINE\r\n");
+        previous_join=joined;
+    }
     u8 mask=ts2_read_keys();
 #else
     u8 mask=ts2_sim_keys;
@@ -111,11 +127,11 @@ void ts2_service(void) {
             feedback_start[i]=ts2_signal_start(keys[i].down,keys[i].hold);
         }
         /* Release a 10 s hold once. Never send this as a gesture or mode change. */
-        if (event==TS2_RESET) { reset_pending=1; continue; }
         if (!event) continue;
 #ifdef TS2
         ts2_trace(i,event);
 #endif
+        if (event==TS2_RESET) { reset_pending=1; continue; }
         if (event==TS2_MODE) {
             requested_mode[i]=!channels[i].detached;
             ts2_sync_modes();
@@ -129,6 +145,7 @@ void ts2_service(void) {
     for (unsigned i=0;i<2;++i)
         red[i]=ts2_red(&feedback[i],feedback_start[i],now,ts2_indicator(led_cfg.red[i],channels[i].on));
 #ifdef TS2
+    ts2_apply_outputs();
     ts2_lights(red[0],red[1],ts2_blue(led_cfg.blue,channels[0].on,channels[1].on));
     ts2_flush();
 #else
